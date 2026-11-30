@@ -110,14 +110,14 @@ std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p
 
   const std::vector<G4double> coefficients {a,b,c};
   std::vector<G4ThreeVector> intersections;
-  const G4PolynomialSolve polysolve;
-  const std::vector<G4double> v_multipliers = polysolve.SolvePolynomial(coefficients);
+  const std::vector<G4double> v_multipliers = G4PolynomialSolve::SolvePolynomial(coefficients);
   for (double v_multiplier : v_multipliers)
   {
     intersections.push_back(p + v_multiplier * v);
   }
   return intersections;
 }
+
 G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const
 {
   std::vector<G4ThreeVector> intersections = this->RayIntersection(p,v);
@@ -127,6 +127,21 @@ G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p, const G4ThreeV
     distances.push_back((intersection - p).mag());
   }
   return *(std::min_element(distances.begin(), distances.end()));
+}
+
+G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
+{
+  std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
+  std::vector<G4double> candidate_distances;
+
+  const G4double sign = this->Inside(p) == kInside ? -1 : 1;
+
+  for (const auto& candidate_point : candidate_points) // oh cool, copilot generated this
+  {
+    candidate_distances.push_back(sign*(candidate_point - p).mag());
+  }
+  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
+  return *min_distance;
 }
 
 G4RotationMatrix G4HalfQuadric::GetRotationMatrix(G4ThreeVector &QEigenvalues) const
@@ -262,10 +277,18 @@ void G4HalfQuadric::GetExtent(G4ThreeVector& maxBounds,
       break;
 
     default:
-      G4cout << "Unbounded quadric type, settting boudn to world limits." << G4endl;
+      G4cout << "Unbounded quadric type, setting bound to world limits." << G4endl;
       maxBounds = boundLimit;
       minBounds = -boundLimit;
   }
+}
+
+G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
+
+
+  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
+
+  return make_mesh(*this, 1e9*1e9);
 }
 
 std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
@@ -321,35 +344,8 @@ G4HalfSurface* G4HalfQuadric::Transform(const G4AffineTransform& t)
   return new G4HalfQuadric(Q_prime, P_prime, R_prime);
 }
 
-G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
-{
-  std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
-  if (candidate_points.empty())
-  {
-    return {};
-  }
-  std::vector<G4double> candidate_distances;
-  for (const auto& candidate_point : candidate_points) // oh cool, copilot generated this
-  {
-    candidate_distances.push_back((candidate_point - p).mag());
-  }
-  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
-  return *min_distance;
-}
-
-G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
-
-
-  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
-
-
-  // mesh quadric mesh
-  return make_mesh(*this, 3000*3000);
-}
-
 std::vector<G4ThreeVector> G4HalfQuadric::GetLMContourIntersections(const G4ThreeVector& p) const
 {
-  const G4PolynomialSolve polysolve;
   const G4double r_x = p.x(), r_y = p.y(), r_z = p.z();
   const G4double M_0 = this->R;
   const G4double b_x = this->P[0] * 0.5, b_y = this->P[1] * 0.5, b_z = this->P[2] * 0.5;
@@ -595,7 +591,7 @@ pow(a,2)*pow(e,2)*i*pow(r_z,2)-2*a*pow(b,2)*e*i*pow(r_z,2)+pow(b,4)*i*pow(r_z,2)
                         +a*pow(r_x,2)+2*b_x*r_x+M_0;
   const std::vector<G4double> coefficients {power_6, power_5, power_4, power_3, power_2, power_1, power_0};
   // With this method, you get also get roots at singular value of the determinant, can do an if to check
-  const std::vector<G4double> lambdas = polysolve.SolvePolynomial(coefficients);
+  const std::vector<G4double> lambdas = G4PolynomialSolve::SolvePolynomial(coefficients);
   std::vector<G4ThreeVector> candidate_points;
   G4ThreeVector candidate_point;
   std::vector<G4double> candidate_distances;
@@ -605,7 +601,8 @@ pow(a,2)*pow(e,2)*i*pow(r_z,2)-2*a*pow(b,2)*e*i*pow(r_z,2)+pow(b,4)*i*pow(r_z,2)
     // or doesn't touch/intersect the quadric surface
     return {};
   }
-  for (double cur_lambda : lambdas) {
+  for (double cur_lambda : lambdas)
+  {
     // Process each lambda value
     // Will run into div by zero here if determinant is equal to zero
     G4double det_denom = ((1-cur_lambda*a)*((1-cur_lambda*e)*(1-cur_lambda*i)-pow(cur_lambda,2)*pow(f,2))
@@ -637,27 +634,6 @@ pow(a,2)*pow(e,2)*i*pow(r_z,2)-2*a*pow(b,2)*e*i*pow(r_z,2)+pow(b,4)*i*pow(r_z,2)
 
     candidate_point.set(x_component, y_component, z_component);
     candidate_points.push_back(candidate_point);
+  }
   return candidate_points;
-  }
-G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
-{
-  std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
-  std::vector<G4double> candidate_distances;
-
-  const G4double sign = this->Inside(p) == kInside ? -1 : 1;
-
-  for (const auto& candidate_point : candidate_points) // oh cool, copilot generated this
-  {
-    candidate_distances.push_back(sign*(candidate_point - p).mag());
-  }
-  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
-  return *min_distance;
-}
-
-G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
-
-
-  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
-
-  return make_mesh(*this, 1e9*1e9);
 }
