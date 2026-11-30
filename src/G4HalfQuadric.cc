@@ -110,13 +110,23 @@ std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p
 
   const std::vector<G4double> coefficients {a,b,c};
   std::vector<G4ThreeVector> intersections;
-  const G4PolynomialSolve polysolve;
-  const std::vector<G4double> v_multipliers = polysolve.SolvePolynomial(coefficients);
+  const std::vector<G4double> v_multipliers = G4PolynomialSolve::SolvePolynomial(coefficients);
   for (double v_multiplier : v_multipliers)
   {
     intersections.push_back(p + v_multiplier * v);
   }
   return intersections;
+}
+
+G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const
+{
+  std::vector<G4ThreeVector> intersections = this->RayIntersection(p,v);
+  std::vector<G4double> distances;
+  for (const auto& intersection : intersections)
+  {
+    distances.push_back((intersection - p).mag());
+  }
+  return *(std::min_element(distances.begin(), distances.end()));
 }
 
 G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
@@ -267,7 +277,7 @@ void G4HalfQuadric::GetExtent(G4ThreeVector& maxBounds,
       break;
 
     default:
-      G4cout << "Unbounded quadric type, settting boudn to world limits." << G4endl;
+      G4cout << "Unbounded quadric type, setting bound to world limits." << G4endl;
       maxBounds = boundLimit;
       minBounds = -boundLimit;
   }
@@ -336,7 +346,6 @@ G4HalfSurface* G4HalfQuadric::Transform(const G4AffineTransform& t)
 
 std::vector<G4ThreeVector> G4HalfQuadric::GetLMContourIntersections(const G4ThreeVector& p) const
 {
-  const G4PolynomialSolve polysolve;
   const G4double r_x = p.x(), r_y = p.y(), r_z = p.z();
   const G4double M_0 = this->R;
   const G4double b_x = this->P[0] * 0.5, b_y = this->P[1] * 0.5, b_z = this->P[2] * 0.5;
@@ -582,7 +591,7 @@ pow(a,2)*pow(e,2)*i*pow(r_z,2)-2*a*pow(b,2)*e*i*pow(r_z,2)+pow(b,4)*i*pow(r_z,2)
                         +a*pow(r_x,2)+2*b_x*r_x+M_0;
   const std::vector<G4double> coefficients {power_6, power_5, power_4, power_3, power_2, power_1, power_0};
   // With this method, you get also get roots at singular value of the determinant, can do an if to check
-  const std::vector<G4double> lambdas = polysolve.SolvePolynomial(coefficients);
+  const std::vector<G4double> lambdas = G4PolynomialSolve::SolvePolynomial(coefficients);
   std::vector<G4ThreeVector> candidate_points;
   G4ThreeVector candidate_point;
   std::vector<G4double> candidate_distances;

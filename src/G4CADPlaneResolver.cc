@@ -9,7 +9,7 @@ NCollection_List<TopoDS_Shape> G4CADPlaneResolver::GetSurfaces(const TopoDS_Shap
 {
     NCollection_List<TopoDS_Shape> surface_list;
     G4CADTopology(solid_shape).Traverse(
-        [surface_list](const TopoDS_Shape& shape, std::size_t) {
+        [&surface_list](const TopoDS_Shape& shape, std::size_t) {
             if (shape.ShapeType() == 4)
             {
                 surface_list.Append(shape);
