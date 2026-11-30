@@ -12,7 +12,7 @@
 
 class G4CADPlaneResolver
 {
-    NCollection_List<TopoDS_Shape> GetSurfaces(const TopoDS_Shape& solid_shape);
+    static NCollection_List<TopoDS_Shape> GetSurfaces(const TopoDS_Shape& solid_shape);
     G4HalfPlane GetPlane(const TopoDS_Shape& face_shape); // BRep_TFace
     struct G4CADPlaneDeck;
     G4HalfIntersectionSolid MakeConvexPolyhedron(const TopoDS_Shape& solid_shape); // solid

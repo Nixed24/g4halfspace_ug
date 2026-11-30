@@ -23,7 +23,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
           shape.DumpJson(G4cout);
           G4cout << G4endl << G4endl;
         ++topologyNodeCount;
-      });
+      },
+      1);
   G4cout << "Loaded CAD topology with " << topologyNodeCount << " nodes"
          << G4endl;
 
