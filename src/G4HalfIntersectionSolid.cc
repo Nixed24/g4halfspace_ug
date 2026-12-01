@@ -62,39 +62,38 @@ G4double G4HalfIntersectionSolid::ImplicitFunction(const G4ThreeVector &p) const
     return std::max(intersectionImplicitFunction, -subtractionImplicitFunction);
 }
 
-
-void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
-    std::vector<RayHit>& hits, const G4bool keepOnlySolidHits) const
+void G4HalfIntersectionSolid::GetHits(const std::vector<G4HalfSurface*>& surfaces,
+    const G4bool& subtraction, const G4ThreeVector &p, const G4ThreeVector &v,
+    const G4bool& keepOnlySolidHits, std::vector<RayHit>& hits) const
 {
-    if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude directional vector.");
-
-    const G4ThreeVector vUnit = v.unit();
-
-    auto getHits = [&](const  G4HalfSurface* surface, const G4bool subtraction)
+    for (const auto &s : surfaces)
     {
-        for (const G4ThreeVector& intersection : surface->RayIntersection(p,vUnit))
+        for (const G4ThreeVector& intersection : s->RayIntersection(p, v))
         {
             if (keepOnlySolidHits && this->Inside(intersection) != kSurface) continue;
-
-            const G4double distance = (intersection - p).dot(vUnit);
+            const G4double distance = (intersection - p).dot(v);
             if (distance < -kCarTolerance) continue; // Keep only forward-ray intersectionsinside
 
             RayHit hit;
             hit.intersection = intersection;
             hit.distance = std::max(0.0, distance);
-            hit.targetSurface = surface;
+            hit.targetSurface = s;
             hit.isSubtraction = subtraction;
 
             hits.push_back(hit);
         }
-    };
+    }
+}
 
-    for (const auto &s : intersectionSurfaces_)
-        getHits(s, false);
+void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
+                                                           std::vector<RayHit>& hits, const G4bool keepOnlySolidHits) const
+{
+    if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude directional vector.");
 
+    const G4ThreeVector vUnit = v.unit();
 
-    for (const auto &s : subtractionSurfaces_)
-        getHits(s, true);
+    GetHits(intersectionSurfaces_, false, p, vUnit, keepOnlySolidHits, hits);
+    GetHits(subtractionSurfaces_, true, p, vUnit, keepOnlySolidHits, hits);
 
     std::sort(hits.begin(), hits.end(),
         [](const RayHit& a, const RayHit& b)

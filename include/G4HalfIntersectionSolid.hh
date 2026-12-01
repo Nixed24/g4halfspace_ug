@@ -19,6 +19,10 @@ protected:
 
     static G4double SetDistance(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector& p,
         G4HalfSurface*& s, const G4int& sign);
+    void GetHits(const std::vector<G4HalfSurface*>& surfaces,
+        const G4bool& subtraction, const G4ThreeVector &p, const G4ThreeVector &v,
+        const G4bool& keepOnlySolidHits, std::vector<RayHit>& hits) const;
+
 public:
     using G4HalfSolid::DistanceToIn;
     using G4HalfSolid::DistanceToOut;
