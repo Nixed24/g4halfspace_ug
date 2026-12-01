@@ -37,12 +37,12 @@ public:
 
     virtual G4double SignedDistance(const G4ThreeVector&, G4ThreeVector*, const G4bool) const = 0;
 
-    using G4VSolid::DistanceToOut;
-    using G4VSolid::DistanceToIn;
+    G4double DistanceToIn(const G4ThreeVector &p) const override;
+    G4double DistanceToOut(const G4ThreeVector &p) const override;
 
     // Calculates shortest distance from a point, passes normal by reference
-    virtual G4double DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const = 0;
-    virtual G4double DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const = 0;
+    virtual G4double DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const;
+    virtual G4double DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const;
 
     // Can be implemented in the base class if the derived classes have a defined GetRayIntersection
     G4double DistanceToIn(const G4ThreeVector&, const G4ThreeVector&) const override;
