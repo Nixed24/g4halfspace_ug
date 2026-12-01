@@ -5,6 +5,7 @@
 #include "G4HalfQuadric.hh"
 #include "G4PolynomialSolve.hh"
 #include "G4ImplicitSurfaceCGAL.hh"
+#include "G4SystemOfUnits.hh"
 
 G4HalfQuadric::G4HalfQuadric(G4double R) // sphere variable radius
 {
@@ -610,10 +611,9 @@ G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
   return *min_distance;
 }
 
-G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
-
-
+G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh()
+{
   G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
 
-  return make_mesh(*this, 1e9*1e9);
+  return make_mesh(*this, 100*m*m);
 }

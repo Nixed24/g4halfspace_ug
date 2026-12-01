@@ -159,5 +159,5 @@ G4SurfaceMeshCGAL* G4HalfHyperbolicParaboloid::GetSurfaceMesh()
 {
     G4HalfQuadric quadric = this->GetQuadric();
 
-    return make_mesh(quadric, 1e9*1e9);
+    return make_mesh(quadric, 10.5*10.5*m*m);
 }
