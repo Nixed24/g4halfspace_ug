@@ -12,6 +12,11 @@ G4HalfPlane::G4HalfPlane(const G4ThreeVector& normalIn, const G4double& distance
             :normal(normalIn.unit()),
              distance(distanceIn) {}
 
+G4HalfPlane::G4HalfPlane(const G4HalfPlane &plane)
+{
+    this->normal = plane.normal;
+    this->distance = plane.distance;
+}
 
 G4double G4HalfPlane::ImplicitFunction(const G4ThreeVector& p) const
 {
@@ -67,16 +72,20 @@ G4ThreeVector G4HalfPlane::ClosestSurfacePoint(const G4ThreeVector& p) const
     return p - this->ImplicitFunction(p)*this->normal;
 }
 
-
-G4HalfSurface* G4HalfPlane::Transform(const G4AffineTransform& t)
+void G4HalfPlane::Transform(const G4AffineTransform &t)
 {
-    const G4ThreeVector& normalPoint = this->distance*this->normal;
-    const G4ThreeVector& transformedPoint = t.TransformPoint(normalPoint);
+    this->normal = t.TransformAxis(this->normal).unit();
 
-    G4ThreeVector transformedNormal = t.TransformAxis(normal).unit();
-    G4double transformedDistance = normal.dot(transformedPoint);
+    const G4ThreeVector transformedPoint = t.TransformPoint(this->distance*this->normal);
+    this->distance = normal.dot(transformedPoint);
+}
 
-    return new G4HalfPlane(transformedNormal, transformedDistance);
+G4HalfSurface* G4HalfPlane::CopyTransform(const G4AffineTransform& t) const
+{
+    auto transformedPlane = new G4HalfPlane(*this);
+    transformedPlane->Transform(t);
+
+    return transformedPlane;
 }
 
 void G4HalfPlane::GetExtent(G4ThreeVector &maxBounds, G4ThreeVector &minBounds, const G4ThreeVector &boundLimit) const

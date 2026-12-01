@@ -11,6 +11,7 @@ class G4HalfPlane : public G4HalfSurface
 
 public:
     G4HalfPlane(const G4ThreeVector& normal, const G4double& distance);
+    G4HalfPlane(const G4HalfPlane& plane); // Copy constructor
 
     G4double ImplicitFunction(const G4ThreeVector& p) const override;
 
@@ -22,7 +23,8 @@ public:
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector& p) const override;
     G4ThreeVector SurfaceNormal(const G4ThreeVector& /*p*/) const override {return normal;}
 
-    G4HalfSurface* Transform(const G4AffineTransform& t) override;
+    void Transform(const G4AffineTransform& t) override;
+    G4HalfSurface* CopyTransform(const G4AffineTransform& t) const override;
 
     void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const override;
 
