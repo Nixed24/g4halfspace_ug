@@ -103,79 +103,42 @@ void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& 
         });
 }
 
-void G4HalfIntersectionSolid::SetDistance(G4double &distance, G4int &normSign, const G4ThreeVector &p,
-    const G4HalfSurface &surface, G4HalfSurface &candidateSurface, const G4int &sign)
+G4double G4HalfIntersectionSolid::SetDistance(const std::vector<G4HalfSurface*>& surfaces,
+    const G4ThreeVector& p, G4HalfSurface*& s, const G4int& sign)
 {
-    G4double candidateDistance = surface.DistanceToSurface(p);
+    G4double distance = -kInfinity;
 
-    if (sign*candidateDistance < distance)
+    for (const auto &surface : surfaces)
     {
-        distance = candidateDistance;
-        candidateSurface = surface;
-        normSign = sign;
+        G4double candidateDistance = surface->DistanceToSurface(p);
+        if (sign*candidateDistance > distance)
+        {
+            distance = candidateDistance;
+            s = surface;
+        }
     }
+
+    return distance;
 }
 
 G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4ThreeVector *n, const G4bool calcNorm) const
 {
-    G4double signedDistance = -kInfinity;
-    const G4HalfSurface* candidateSurface = nullptr;
-    G4int normSign;
+    G4HalfSurface* intersectionSurface;
+    G4HalfSurface* subtractionSurface;
 
-    auto setDistance = [&](const G4HalfSurface* surface, const G4int sign)
-    {
-        G4double candidateDistance = surface->DistanceToSurface(p);
-        if (sign*candidateDistance > signedDistance)
-        {
-            signedDistance = candidateDistance;
-            candidateSurface = surface;
-            normSign = sign;
-        }
-    };
+    const G4double intersectionDistance = SetDistance(intersectionSurfaces_, p, intersectionSurface, +1);
+    const G4double subtractionDistance = SetDistance(subtractionSurfaces_, p, subtractionSurface, -1);
 
-    for (const auto &surface : intersectionSurfaces_)
-    {
-        //SetDistance(signedDistance, normSign, p, *surface, *candidateSurface,  +1);
-        setDistance(surface, +1);
-    }
-
-    for (const auto &surface : subtractionSurfaces_)
-    {
-        //SetDistance(signedDistance, normSign, p, *surface, *candidateSurface,  -1);
-        setDistance(surface, -1);
-    }
+    const G4double signedDistance = (intersectionDistance > -subtractionDistance) ? intersectionDistance : subtractionDistance;
 
     if (calcNorm &&  n != nullptr)
     {
-        const G4ThreeVector surfacePoint = candidateSurface->ClosestSurfacePoint(p);
-        *n = normSign*candidateSurface->SurfaceNormal(surfacePoint);
+        *n = (intersectionDistance > -subtractionDistance)
+            ? intersectionSurface->SurfaceNormal(p) : -subtractionSurface->SurfaceNormal(p);
     }
 
     return signedDistance;
 }
-
-G4double G4HalfIntersectionSolid::DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, SignedDistance(p, n, calcNorm));
-}
-
-G4double G4HalfIntersectionSolid::DistanceToIn(const G4ThreeVector& p) const
-{
-    return DistanceToIn(p, false, nullptr);
-}
-
-
-G4double G4HalfIntersectionSolid::DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, -SignedDistance(p, n, calcNorm));
-}
-
-
-G4double G4HalfIntersectionSolid::DistanceToOut(const G4ThreeVector& p) const
-{
-    return DistanceToOut(p, false, nullptr);
-}
-
 
 void G4HalfIntersectionSolid::GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& norm) const
 {
@@ -210,12 +173,12 @@ G4HalfSolid* G4HalfIntersectionSolid::Transform(const G4AffineTransform& t) cons
 
     for (const auto &s : intersectionSurfaces_)
     {
-        transformedIntersectionSurfaces.push_back(s->Transform(t));
+        transformedIntersectionSurfaces.push_back(s->CopyTransform(t));
     }
 
     for (const auto &s : subtractionSurfaces_)
     {
-        transformedSubtractionSurfaces.push_back(s->Transform(t));
+        transformedSubtractionSurfaces.push_back(s->CopyTransform(t));
     }
 
     return new G4HalfIntersectionSolid(transformedIntersectionSurfaces, transformedSubtractionSurfaces, this->GetName());
