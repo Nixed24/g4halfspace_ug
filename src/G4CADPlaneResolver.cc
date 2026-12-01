@@ -65,8 +65,6 @@ struct G4CADPlaneResolver::G4CADPlaneDeck
     }
     void Tidy()
     {
-        if (planes_and_points.size() < 3) return;
-
         for (auto& pairA : planes_and_points)
         {
             for (auto& pairB : planes_and_points)

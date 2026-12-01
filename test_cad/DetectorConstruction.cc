@@ -20,7 +20,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
     std::vector<G4HalfIntersectionSolid*> solids;
-#if 0
+#if 1
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
       [&topologyNodeCount](const TopoDS_Shape& shape, std::size_t) {
