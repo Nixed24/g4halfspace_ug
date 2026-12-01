@@ -27,7 +27,6 @@ void G4CADTopology::TraverseShape(const TopoDS_Shape& shape,
   visitor(shape, depth);
 
   for (TopoDS_Iterator iterator(shape); iterator.More(); iterator.Next()) {
-    std::cout << "depth " << depth << std::endl;
     TraverseShape(iterator.Value(), depth + 1, visitor);
   }
 }

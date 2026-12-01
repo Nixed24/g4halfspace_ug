@@ -11,6 +11,7 @@ class G4HalfPlane : public G4HalfSurface
 
 public:
     G4HalfPlane() = default;
+    G4HalfPlane(const G4HalfPlane& other) = default;
 
     void set_normal(const G4ThreeVector& n);
     void set_distance(G4double d);

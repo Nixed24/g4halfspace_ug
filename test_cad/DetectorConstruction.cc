@@ -1,14 +1,16 @@
 #include "DetectorConstruction.hh"
 
-#include "G4CADLoader.hh"
-#include "G4CADTopology.hh"
-
 #include "G4Box.hh"
 #include "G4ios.hh"
 #include "G4NistManager.hh"
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
 #include "G4SystemOfUnits.hh"
+
+#include "G4CADLoader.hh"
+#include "G4CADTopology.hh"
+#include "G4CADPlaneResolver.hh"
+#include "G4HalfIntersectionSolid.hh" // Resolving CGAL and OpenCASCADE naming conflicts
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
     : fCADFilename(cadFilename)
@@ -17,6 +19,8 @@ DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
+    std::vector<G4HalfIntersectionSolid*> solids;
+#if 0
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
       [&topologyNodeCount](const TopoDS_Shape& shape, std::size_t) {
@@ -27,7 +31,23 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       1);
   G4cout << "Loaded CAD topology with " << topologyNodeCount << " nodes"
          << G4endl;
-
+#endif
+    G4CADTopology(cadShape).Traverse(
+        [&solids](const TopoDS_Shape& shape, std::size_t) {
+            if (shape.ShapeType() == TopAbs_SOLID) // solids
+            {
+                auto* new_solid = new G4HalfIntersectionSolid();
+                std::vector<G4HalfPlane> plane_vec = G4CADPlaneResolver::MakeConvexPolyhedron(shape);
+                for (auto& plane : plane_vec)
+                {
+                    G4HalfSurface* new_plane = new G4HalfPlane(plane);
+                    new_solid->AddIntersectionSurface(new_plane);
+                }
+                solids.push_back(new_solid);
+            }
+        },
+        1);
+    std::cout<< "Number of solids in cadShape: " << solids.size() << std::endl;
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* world_mat = nist->FindOrBuildMaterial("G4_Galactic");
 
@@ -38,8 +58,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
-  auto* placeholderSolid =
-      new G4Box("CADPlaceholder", 2 * m, 2 * m, 2 * m);
+  auto* placeholderSolid = solids[0];
   auto* placeholderLogical = new G4LogicalVolume(
       placeholderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,
