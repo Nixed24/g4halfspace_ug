@@ -90,9 +90,7 @@ std::vector<G4ThreeVector> G4HalfHyperbolicParaboloid::GetLMIntersections(const 
 
 G4double G4HalfHyperbolicParaboloid::ImplicitFunction(const G4ThreeVector& p) const
 {
-    const G4ThreeVector q = transform_.Inverse().TransformPoint(p);
-
-    return q[0]*q[0]/(a_*a_) - q[1]*q[1]/(b_*b_) - q[2]/c_;
+    return quadricForm_->ImplicitFunction(p);
 }
 
 
@@ -152,9 +150,7 @@ void G4HalfHyperbolicParaboloid::GetExtent(
 
 G4ThreeVector G4HalfHyperbolicParaboloid::SurfaceNormal(const G4ThreeVector& p) const
 {
-    const G4ThreeVector q = transform_.Inverse().TransformPoint(p);
-    G4ThreeVector localNormal = {2*q[0]/(a_*a_), -2*q[1]/(b_*b_), -1/c_};
-    return transform_.TransformAxis(localNormal).unit();
+    return quadricForm_->SurfaceNormal(p);
 }
 
 G4ThreeVector G4HalfHyperbolicParaboloid::ClosestSurfacePoint(const G4ThreeVector& p) const
