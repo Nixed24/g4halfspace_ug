@@ -579,23 +579,28 @@ void G4HalfQuadric::Transform(const G4AffineTransform &t)
   G4ThreeVector translate = t.NetTranslation(); // T_j
   CLHEP::HepMatrix rotate_cast(3,3);
   CLHEP::HepVector translate_cast(3);
-  for (auto i : {0,1,2})
+  for (const auto i : {0,1,2})
   {
     translate_cast[i] = translate[i];
-    for (auto j : {0,1,2})
+    for (const auto j : {0,1,2})
     {
       rotate_cast[i][j] = rotate[i][j];
     }
   }
   // this is the vector that the ORIGIN moves by, if a minus sign is missed then that is because the translation is of the object and not its occupied space.
 
-  this->Q = rotate_cast.T() * this->Q * rotate_cast;
-  this->P = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
-  this->R = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
+  const CLHEP::HepMatrix Q_prime = rotate_cast.T() * this->Q * rotate_cast;
+  const CLHEP::HepVector P_prime = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
+  const G4double R_prime = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
+
+  this->Q = Q_prime;
+  this->P = P_prime;
+  this->R = R_prime;
 }
 
 G4HalfSurface* G4HalfQuadric::CopyTransform(const G4AffineTransform& t) const
 {
+#if 0
   G4RotationMatrix rotate = t.NetRotation(); // M_ij
   G4ThreeVector translate = t.NetTranslation(); // T_j
   CLHEP::HepMatrix rotate_cast(3,3);
@@ -613,8 +618,11 @@ G4HalfSurface* G4HalfQuadric::CopyTransform(const G4AffineTransform& t) const
   CLHEP::HepMatrix Q_prime = rotate_cast.T() * this->Q * rotate_cast;
   CLHEP::HepVector P_prime = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
   G4double R_prime = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
+#endif
+  auto transformedQuadric = new G4HalfQuadric(*this);
+  transformedQuadric->Transform(t);
 
-  return new G4HalfQuadric(Q_prime, P_prime, R_prime);
+  return transformedQuadric;
 }
 
 G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
