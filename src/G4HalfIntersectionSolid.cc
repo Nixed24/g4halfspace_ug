@@ -128,6 +128,13 @@ G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4Three
     const G4double intersectionDistance = SetDistance(intersectionSurfaces_, p, intersectionSurface, +1);
     const G4double subtractionDistance = SetDistance(subtractionSurfaces_, p, subtractionSurface, -1);
 
+    if (subtractionSurfaces_.empty())
+    {
+        if (calcNorm && n != nullptr)
+            *n = intersectionSurface->SurfaceNormal(p);
+        return intersectionDistance;
+    }
+
     const G4double signedDistance = (intersectionDistance > -subtractionDistance) ? intersectionDistance : subtractionDistance;
 
     if (calcNorm &&  n != nullptr)
