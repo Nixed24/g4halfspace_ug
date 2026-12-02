@@ -1,7 +1,5 @@
 #include "DetectorConstruction.hh"
 
-#include <G4Sphere.hh>
-
 #include "G4NistManager.hh"
 #include "G4Box.hh"
 
@@ -116,37 +114,32 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
     });
 #endif
     const G4double halfLength = 1*m;
-    auto* sphere = new G4HalfSphere(1*m, {0,0,0.5*m});
-    G4RotationMatrix rotation;
-    rotation.rotateX(90.0 * deg);
-
-    G4AffineTransform transform(&rotation, G4ThreeVector(0,0,0));
-
-    auto* hp1 = new G4HalfHyperbolicParaboloid(2.0*m, 2.0*m, -1.0*m);
-    auto* hp2 = hp1->Transform(transform);
+    G4RotationMatrix rotat;
+    rotat.rotateX(-90*deg);
+    const G4AffineTransform topTransform(&rotat,
+        G4ThreeVector(0*m, 0*m, -halfLength));
+    auto* hp2 =
+        G4HalfHyperbolicParaboloid(2.0*m, 2.0*m, -1.0*m)
+            .CopyTransform(topTransform);
 
     auto* curvedCube = new G4HalfIntersectionSolid(
     {
         new G4HalfPlane({ 1, 0, 0}, halfLength),
         new G4HalfPlane({-1, 0, 0}, halfLength),
-        new G4HalfPlane({ 0, 1, 0}, halfLength),
-        //hp2,
+        hp2,
+        //new G4HalfPlane({ 0, 1, 0}, halfLength),
         new G4HalfPlane({ 0,-1, 0}, halfLength),
         new G4HalfPlane({ 0, 0,-1}, 2.0*m),
-        //new G4HalfHyperbolicParaboloid(2.0*m, 2.0*m, -1.0*m)
-        hp1
+        new G4HalfPlane({ 0, 0,1}, 2.0*m),
     },
-    {sphere},
+    {},
     "CubeWithHyperbolicParaboloidFace");
-#if 0
-    auto* megaCube = new G4HalfUnionSolid(unionList, "megaCube");
-    auto* quadric_sphere = new G4HalfUnionSolid(quadricUnionList, "quadric");
-#endif
+
     auto* logicShape = new G4LogicalVolume(curvedCube,
                                             shape2_mat,
                                             "Shape");
     new G4PVPlacement(nullptr,  // no rotation
-                    G4ThreeVector(0, 0, 0.5*m),  // at position
+                    G4ThreeVector(),  // at position
                     logicShape,  // its logical volume
                     "Shape",  // its name
                     logicWorld,  // its mother  volume
