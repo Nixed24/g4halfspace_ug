@@ -360,10 +360,14 @@ G4double G4HalfQuadric::ImplicitFunction(const G4ThreeVector& p) const
 
 std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const
 {
+  // If the ray is on the surface, it may continue further to hit another end of the quadric
+  // Think about a ray starting on the inside surface of a sphere which then travels to the other end of the sphere.
+#if 0
   if (this->Inside(p) == kSurface)
   {
     return std::vector<G4ThreeVector> {p};
   }
+  #endif
   // G4ThreeVector doesn't have a transpose op and I want to avoid type confusion
   // So I'm gonna use HepVector internally
   // a = v_T Q v
@@ -378,10 +382,6 @@ std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p
     // row vector * column vector multiplication is NOT supported by CLHEP
     // So I have to do this transpose math hack
     G4double a = dot((casted_v.T() * this->Q).T(), casted_v);
-  if (a == 0) // avoid div by zero when solving -- probably an exotic case
-  {
-    return std::vector<G4ThreeVector> {p};
-  }
   // b = 2 v_T Q p + v * P
   G4double b = 2 * dot((casted_v.T() * this->Q).T(), casted_point) + dot(casted_v, P);
   // c = p_T Q p + p*P + R
@@ -588,7 +588,6 @@ void G4HalfQuadric::Transform(const G4AffineTransform &t)
     }
   }
   // this is the vector that the ORIGIN moves by, if a minus sign is missed then that is because the translation is of the object and not its occupied space.
-
   const CLHEP::HepMatrix Q_prime = rotate_cast.T() * this->Q * rotate_cast;
   const CLHEP::HepVector P_prime = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
   const G4double R_prime = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
