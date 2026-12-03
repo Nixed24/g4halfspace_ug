@@ -10,8 +10,8 @@ class G4HalfPlane : public G4HalfSurface
     G4double distance;
 
 public:
+
     G4HalfPlane() = default;
-    G4HalfPlane(const G4HalfPlane& other) = default;
 
     void set_normal(const G4ThreeVector& n);
     void set_distance(G4double d);
@@ -19,7 +19,7 @@ public:
     G4double get_distance() const;
 
     G4HalfPlane(const G4ThreeVector& normal, const G4double& distance);
-    G4HalfPlane(const G4HalfPlane& plane); // Copy constructor
+    G4HalfPlane(const G4HalfPlane& other) = default; // Copy constructor
 
     G4double ImplicitFunction(const G4ThreeVector& p) const override;
 

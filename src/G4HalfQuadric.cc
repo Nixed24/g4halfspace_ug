@@ -284,12 +284,12 @@ std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
 G4ThreeVector G4HalfQuadric::SurfaceNormal(const G4ThreeVector& p) const
 {
   // Might need a surface check?
-  CLHEP::HepVector g(3);
-  g[0] = p[0];
-  g[1] = p[1];
-  g[2] = p[2];
-  g = 2 * this->Q * g;
-  G4ThreeVector grad {g[0], g[1], g[2]};
+  CLHEP::HepVector cast_point(3);
+  cast_point[0] = p[0];
+  cast_point[1] = p[1];
+  cast_point[2] = p[2];
+  cast_point = 2 * this->Q * cast_point;
+  G4ThreeVector grad {cast_point[0], cast_point[1], cast_point[2]};
   return grad;
 }
 G4ThreeVector G4HalfQuadric::ClosestSurfacePoint(const G4ThreeVector& p) const
@@ -370,8 +370,9 @@ G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
 
   const G4double sign = this->Inside(p) == kInside ? -1 : 1;
 
-    candidate_point.set(x_component, y_component, z_component);
-    candidate_points.push_back(candidate_point);
+  for (const auto& candidate_point : candidate_points)
+  {
+    candidate_distances.push_back(sign*((candidate_point - p).mag()));
   }
   const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
   return *min_distance;
