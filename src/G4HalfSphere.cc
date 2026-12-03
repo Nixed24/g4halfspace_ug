@@ -7,6 +7,12 @@ G4HalfSphere::G4HalfSphere(const G4double& radius, const G4ThreeVector& centre) 
         throw std::invalid_argument("G4HalfSphere: radius must be positive");
 }
 
+G4HalfSphere::G4HalfSphere(const G4HalfSphere &sphere)
+{
+    this->radius_ = sphere.radius_;
+    this->centre_ = sphere.centre_;
+}
+
 G4double G4HalfSphere::ImplicitFunction(const G4ThreeVector &p) const
 {
     const G4ThreeVector q = p - centre_;
@@ -78,11 +84,15 @@ G4ThreeVector G4HalfSphere::ClosestSurfacePoint(const G4ThreeVector &p) const
     return RayIntersection(p, v)[0];
 }
 
-G4HalfSurface* G4HalfSphere::Transform(const G4AffineTransform& t)
+void G4HalfSphere::Transform(const G4AffineTransform &t)
 {
-    const G4ThreeVector translate = t.NetTranslation();
+    this->centre_ += t.NetTranslation();
+}
 
-    const auto sphere = new G4HalfSphere(this->radius_, this->centre_ + translate);
+G4HalfSurface* G4HalfSphere::CopyTransform(const G4AffineTransform& t) const
+{
+    auto sphere = new G4HalfSphere(*this);
+    sphere->Transform(t);
 
     return sphere;
 }

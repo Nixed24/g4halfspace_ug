@@ -109,6 +109,28 @@ G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4ThreeVector&
     return kInfinity;
 }
 
+G4double G4HalfSolid::DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
+{
+    return std::max(0.0, SignedDistance(p, n, calcNorm));
+}
+
+G4double G4HalfSolid::DistanceToIn(const G4ThreeVector& p) const
+{
+    return DistanceToIn(p, false, nullptr);
+}
+
+
+G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
+{
+    return std::max(0.0, -SignedDistance(p, n, calcNorm));
+}
+
+
+G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p) const
+{
+    return DistanceToOut(p, false, nullptr);
+}
+
 G4ThreeVector G4HalfSolid::SurfaceNormal(const G4ThreeVector& p) const
 {
     /*

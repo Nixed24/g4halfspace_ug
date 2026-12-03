@@ -34,16 +34,20 @@ G4HalfQuadric G4HalfEllipsoid::GetQuadric() const
 
     const G4double R = x02/a2 + y02/b2 + z02/c2 - 1;
 
-    const G4HalfQuadric ellipsoid(Q, P, R);
+    G4HalfQuadric ellipsoid(Q, P, R);
+
+    ellipsoid.Transform(transform_);
 
     return ellipsoid;
 }
 
 std::vector<G4double> G4HalfEllipsoid::GetLambdas(const G4ThreeVector& p) const
 {
-    const G4double rx = (p - centre_)[0];
-    const G4double ry = (p - centre_)[1];
-    const G4double rz = (p - centre_)[2];
+    const G4ThreeVector r = transform_.NetRotation()*p - (centre_ + transform_.NetTranslation());
+
+    const G4double rx = r[0];
+    const G4double ry = r[1];
+    const G4double rz = r[2];
 
     const G4double a = semiMajor_;
     const G4double b = semiMinor_;
@@ -92,7 +96,7 @@ std::vector<G4double> G4HalfEllipsoid::GetLambdas(const G4ThreeVector& p) const
 
 G4double G4HalfEllipsoid::ImplicitFunction(const G4ThreeVector &p) const
 {
-    const G4ThreeVector q = p - centre_;
+    const G4ThreeVector q = transform_.NetRotation()*p - (centre_ + transform_.NetTranslation());
 
     const G4double x = q[0]*q[0] / (semiMajor_*semiMajor_);
     const G4double y = q[1]*q[1] / (semiMinor_*semiMinor_);
@@ -209,11 +213,16 @@ G4ThreeVector G4HalfEllipsoid::SurfaceNormal(const G4ThreeVector &p) const
     };
 }
 
-G4HalfSurface* G4HalfEllipsoid::Transform(const G4AffineTransform& t)
+void G4HalfEllipsoid::Transform(const G4AffineTransform &t)
 {
-    G4HalfQuadric ellipsoid = this->GetQuadric();
+    this->transform_ = t;
+}
 
-    G4HalfSurface* transformedEllipsoid = ellipsoid.Transform(t);
+G4HalfSurface* G4HalfEllipsoid::CopyTransform(const G4AffineTransform& t) const
+{
+    auto transformedEllipsoid = new G4HalfEllipsoid(*this);
+
+    transformedEllipsoid->Transform(t);
 
     return transformedEllipsoid;
 }

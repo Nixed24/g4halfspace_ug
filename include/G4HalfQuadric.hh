@@ -67,7 +67,8 @@ class G4HalfQuadric : public G4HalfSurface {
     G4ThreeVector SurfaceNormal(const G4ThreeVector& p) const override;
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector& p) const override;
 
-    G4HalfSurface* Transform(const G4AffineTransform& t) override;
+    void Transform(const G4AffineTransform &t) override;
+    G4HalfSurface* CopyTransform(const G4AffineTransform& t) const override;
 
     std::ostream& StreamInfo(std::ostream&) const override;
 

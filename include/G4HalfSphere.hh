@@ -12,6 +12,8 @@ class G4HalfSphere : public G4HalfSurface
 
 public:
     G4HalfSphere(const G4double& radius, const G4ThreeVector& centre);
+    G4HalfSphere(const G4HalfSphere& sphere);
+    
     ~G4HalfSphere() override = default;
 
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
@@ -26,7 +28,9 @@ public:
     G4ThreeVector SurfaceNormal(const G4ThreeVector &p) const override;
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
 
-    G4HalfSurface* Transform(const G4AffineTransform& t) override;
+    void Transform(const G4AffineTransform &t) override;
+    G4HalfSurface* CopyTransform(const G4AffineTransform& t) const override;
+
     std::ostream& StreamInfo(std::ostream&) const override;
 
     G4SurfaceMeshCGAL* GetSurfaceMesh() override;

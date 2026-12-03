@@ -62,39 +62,38 @@ G4double G4HalfIntersectionSolid::ImplicitFunction(const G4ThreeVector &p) const
     return std::max(intersectionImplicitFunction, -subtractionImplicitFunction);
 }
 
-
-void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
-    std::vector<RayHit>& hits, const G4bool keepOnlySolidHits) const
+void G4HalfIntersectionSolid::GetHits(const std::vector<G4HalfSurface*>& surfaces,
+    const G4bool& subtraction, const G4ThreeVector &p, const G4ThreeVector &v,
+    const G4bool& keepOnlySolidHits, std::vector<RayHit>& hits) const
 {
-    if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude directional vector.");
-
-    const G4ThreeVector vUnit = v.unit();
-
-    auto getHits = [&](const  G4HalfSurface* surface, const G4bool subtraction)
+    for (const auto &s : surfaces)
     {
-        for (const G4ThreeVector& intersection : surface->RayIntersection(p,vUnit))
+        for (const G4ThreeVector& intersection : s->RayIntersection(p, v))
         {
             if (keepOnlySolidHits && this->Inside(intersection) != kSurface) continue;
-
-            const G4double distance = (intersection - p).dot(vUnit);
+            const G4double distance = (intersection - p).dot(v);
             if (distance < -kCarTolerance) continue; // Keep only forward-ray intersectionsinside
 
             RayHit hit;
             hit.intersection = intersection;
             hit.distance = std::max(0.0, distance);
-            hit.targetSurface = surface;
+            hit.targetSurface = s;
             hit.isSubtraction = subtraction;
 
             hits.push_back(hit);
         }
-    };
+    }
+}
 
-    for (const auto &s : intersectionSurfaces_)
-        getHits(s, false);
+void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
+                                                           std::vector<RayHit>& hits, const G4bool keepOnlySolidHits) const
+{
+    if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude directional vector.");
 
+    const G4ThreeVector vUnit = v.unit();
 
-    for (const auto &s : subtractionSurfaces_)
-        getHits(s, true);
+    GetHits(intersectionSurfaces_, false, p, vUnit, keepOnlySolidHits, hits);
+    GetHits(subtractionSurfaces_, true, p, vUnit, keepOnlySolidHits, hits);
 
     std::sort(hits.begin(), hits.end(),
         [](const RayHit& a, const RayHit& b)
@@ -103,79 +102,49 @@ void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& 
         });
 }
 
-void G4HalfIntersectionSolid::SetDistance(G4double &distance, G4int &normSign, const G4ThreeVector &p,
-    const G4HalfSurface &surface, G4HalfSurface &candidateSurface, const G4int &sign)
+G4double G4HalfIntersectionSolid::SetDistance(const std::vector<G4HalfSurface*>& surfaces,
+    const G4ThreeVector& p, G4HalfSurface*& s, const G4int& sign)
 {
-    G4double candidateDistance = surface.DistanceToSurface(p);
+    G4double distance = -kInfinity;
 
-    if (sign*candidateDistance < distance)
+    for (const auto &surface : surfaces)
     {
-        distance = candidateDistance;
-        candidateSurface = surface;
-        normSign = sign;
+        G4double candidateDistance = surface->DistanceToSurface(p);
+        if (sign*candidateDistance > distance)
+        {
+            distance = candidateDistance;
+            s = surface;
+        }
     }
+
+    return distance;
 }
 
 G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4ThreeVector *n, const G4bool calcNorm) const
 {
-    G4double signedDistance = -kInfinity;
-    const G4HalfSurface* candidateSurface = nullptr;
-    G4int normSign;
+    G4HalfSurface* intersectionSurface;
+    G4HalfSurface* subtractionSurface;
 
-    auto setDistance = [&](const G4HalfSurface* surface, const G4int sign)
-    {
-        G4double candidateDistance = surface->DistanceToSurface(p);
-        if (sign*candidateDistance > signedDistance)
-        {
-            signedDistance = candidateDistance;
-            candidateSurface = surface;
-            normSign = sign;
-        }
-    };
+    const G4double intersectionDistance = SetDistance(intersectionSurfaces_, p, intersectionSurface, +1);
+    const G4double subtractionDistance = SetDistance(subtractionSurfaces_, p, subtractionSurface, -1);
 
-    for (const auto &surface : intersectionSurfaces_)
+    if (subtractionSurfaces_.empty())
     {
-        //SetDistance(signedDistance, normSign, p, *surface, *candidateSurface,  +1);
-        setDistance(surface, +1);
+        if (calcNorm && n != nullptr)
+            *n = intersectionSurface->SurfaceNormal(p);
+        return intersectionDistance;
     }
 
-    for (const auto &surface : subtractionSurfaces_)
-    {
-        //SetDistance(signedDistance, normSign, p, *surface, *candidateSurface,  -1);
-        setDistance(surface, -1);
-    }
+    const G4double signedDistance = (intersectionDistance > -subtractionDistance) ? intersectionDistance : subtractionDistance;
 
     if (calcNorm &&  n != nullptr)
     {
-        const G4ThreeVector surfacePoint = candidateSurface->ClosestSurfacePoint(p);
-        *n = normSign*candidateSurface->SurfaceNormal(surfacePoint);
+        *n = (intersectionDistance > -subtractionDistance)
+            ? intersectionSurface->SurfaceNormal(p) : -subtractionSurface->SurfaceNormal(p);
     }
 
     return signedDistance;
 }
-
-G4double G4HalfIntersectionSolid::DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, SignedDistance(p, n, calcNorm));
-}
-
-G4double G4HalfIntersectionSolid::DistanceToIn(const G4ThreeVector& p) const
-{
-    return DistanceToIn(p, false, nullptr);
-}
-
-
-G4double G4HalfIntersectionSolid::DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, -SignedDistance(p, n, calcNorm));
-}
-
-
-G4double G4HalfIntersectionSolid::DistanceToOut(const G4ThreeVector& p) const
-{
-    return DistanceToOut(p, false, nullptr);
-}
-
 
 void G4HalfIntersectionSolid::GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& norm) const
 {
@@ -210,12 +179,12 @@ G4HalfSolid* G4HalfIntersectionSolid::Transform(const G4AffineTransform& t) cons
 
     for (const auto &s : intersectionSurfaces_)
     {
-        transformedIntersectionSurfaces.push_back(s->Transform(t));
+        transformedIntersectionSurfaces.push_back(s->CopyTransform(t));
     }
 
     for (const auto &s : subtractionSurfaces_)
     {
-        transformedSubtractionSurfaces.push_back(s->Transform(t));
+        transformedSubtractionSurfaces.push_back(s->CopyTransform(t));
     }
 
     return new G4HalfIntersectionSolid(transformedIntersectionSurfaces, transformedSubtractionSurfaces, this->GetName());

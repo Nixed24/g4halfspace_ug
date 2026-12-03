@@ -12,6 +12,7 @@ class G4HalfEllipsoid : public G4HalfSurface
     G4double semiMinor_;
     G4double focus_;
     G4ThreeVector centre_;
+    G4AffineTransform transform_;
 
     std::vector<G4double> GetLambdas(const G4ThreeVector& p) const;
 
@@ -19,6 +20,7 @@ class G4HalfEllipsoid : public G4HalfSurface
 
 public:
     G4HalfEllipsoid(const G4double& semiMajor, const G4double& semiMinor, const G4double& focus, const G4ThreeVector& centre);
+    G4HalfEllipsoid(const G4HalfEllipsoid& other) = default;
     ~G4HalfEllipsoid() override = default;
 
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
@@ -33,7 +35,9 @@ public:
     G4ThreeVector SurfaceNormal(const G4ThreeVector &p) const override;
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
 
-    G4HalfSurface* Transform(const G4AffineTransform& t) override;
+    void Transform(const G4AffineTransform &t) override;
+    G4HalfSurface* CopyTransform(const G4AffineTransform& t) const override;
+
     std::ostream& StreamInfo(std::ostream&) const override;
     
     G4SurfaceMeshCGAL* GetSurfaceMesh() override;

@@ -17,8 +17,12 @@ class G4HalfIntersectionSolid : public G4HalfSolid
 protected:
     void GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& normal) const override;
 
-    static void SetDistance(G4double &distance, G4int &normSign, const G4ThreeVector &p,
-        const G4HalfSurface &surface, G4HalfSurface &candidateSurface, const G4int &sign);
+    static G4double SetDistance(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector& p,
+        G4HalfSurface*& s, const G4int& sign);
+    void GetHits(const std::vector<G4HalfSurface*>& surfaces,
+        const G4bool& subtraction, const G4ThreeVector &p, const G4ThreeVector &v,
+        const G4bool& keepOnlySolidHits, std::vector<RayHit>& hits) const;
+
 public:
     using G4HalfSolid::DistanceToIn;
     using G4HalfSolid::DistanceToOut;
@@ -41,12 +45,6 @@ public:
         std::vector<RayHit>&, const G4bool) const override;
 
     G4double SignedDistance(const G4ThreeVector&, G4ThreeVector*, const G4bool) const override;
-
-    G4double DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const override;
-    G4double DistanceToIn(const G4ThreeVector& p) const override;
-
-    G4double DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const override;
-    G4double DistanceToOut(const G4ThreeVector& p) const override;
 
     G4HalfSolid* Transform(const G4AffineTransform& t) const override;
 

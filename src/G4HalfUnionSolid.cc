@@ -92,28 +92,6 @@ G4double G4HalfUnionSolid::SignedDistance(const G4ThreeVector& p, G4ThreeVector*
     return signedDistance;
 }
 
-G4double G4HalfUnionSolid::DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, this->SignedDistance(p, n, calcNorm));
-}
-
-
-G4double G4HalfUnionSolid::DistanceToIn(const G4ThreeVector& p) const
-{
-    return DistanceToIn(p, false, nullptr);
-}
-
-
-G4double G4HalfUnionSolid::DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const
-{
-    return std::max(0.0, -this->SignedDistance(p, n, calcNorm));
-}
-
-
-G4double G4HalfUnionSolid::DistanceToOut(const G4ThreeVector& p) const
-{
-    return DistanceToOut(p, false, nullptr);
-}
 
 G4HalfSolid* G4HalfUnionSolid::Transform(const G4AffineTransform& t) const
 {

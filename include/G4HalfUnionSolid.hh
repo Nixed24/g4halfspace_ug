@@ -47,20 +47,6 @@ public:
 
     G4double SignedDistance(const G4ThreeVector& p, G4ThreeVector* n, const G4bool calcNorm) const override;
 
-    /*
-     * Calculates shortest distance to the inside of the solid.
-     */
-    G4double DistanceToIn(const G4ThreeVector& p) const override;
-
-    /*
-     * Calculates shortest distance to the inside of the solid,
-     * passing the closest surface normal by reference
-     */
-    G4double DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const override;
-
-    G4double DistanceToOut(const G4ThreeVector& p) const override;
-    G4double DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const override;
-
     G4HalfSolid* Transform(const G4AffineTransform& t) const override;
 
     G4GeometryType GetEntityType() const override;

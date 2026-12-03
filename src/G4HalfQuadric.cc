@@ -5,6 +5,7 @@
 #include "G4HalfQuadric.hh"
 #include "G4PolynomialSolve.hh"
 #include "G4ImplicitSurfaceCGAL.hh"
+#include "G4SystemOfUnits.hh"
 #include "G4HalfQuadricLM.hh"
 
 G4HalfQuadric::G4HalfQuadric(const CLHEP::HepMatrix& Q, const CLHEP::HepVector& P, G4double R)
@@ -87,10 +88,14 @@ G4double G4HalfQuadric::ImplicitFunction(const G4ThreeVector& p) const
 
 std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const
 {
+  // If the ray is on the surface, it may continue further to hit another end of the quadric
+  // Think about a ray starting on the inside surface of a sphere which then travels to the other end of the sphere.
+#if 0
   if (this->Inside(p) == kSurface)
   {
     return std::vector<G4ThreeVector> {p};
   }
+  #endif
   // G4ThreeVector doesn't have a transpose op and I want to avoid type confusion
   // So I'm gonna use HepVector internally
   // a = v_T Q v
@@ -105,10 +110,6 @@ std::vector<G4ThreeVector> G4HalfQuadric::RayIntersection(const G4ThreeVector& p
     // row vector * column vector multiplication is NOT supported by CLHEP
     // So I have to do this transpose math hack
     G4double a = dot((casted_v.T() * this->Q).T(), casted_v);
-  if (a == 0) // avoid div by zero when solving -- probably an exotic case
-  {
-    return std::vector<G4ThreeVector> {p};
-  }
   // b = 2 v_T Q p + v * P
   G4double b = 2 * dot((casted_v.T() * this->Q).T(), casted_point) + dot(casted_v, P);
   // c = p_T Q p + p*P + R
@@ -133,21 +134,6 @@ G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p, const G4ThreeV
     distances.push_back((intersection - p).mag());
   }
   return *(std::min_element(distances.begin(), distances.end()));
-}
-
-G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
-{
-  std::vector<G4ThreeVector> candidate_points = G4HalfQuadricLM::GetLMContourIntersections(*this, p);
-  std::vector<G4double> candidate_distances;
-
-  const G4double sign = this->Inside(p) == kInside ? -1 : 1;
-
-  for (const auto& candidate_point : candidate_points) // oh cool, copilot generated this
-  {
-    candidate_distances.push_back(sign*(candidate_point - p).mag());
-  }
-  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
-  return *min_distance;
 }
 
 G4RotationMatrix G4HalfQuadric::GetRotationMatrix(G4ThreeVector &QEigenvalues) const
@@ -289,14 +275,6 @@ void G4HalfQuadric::GetExtent(G4ThreeVector& maxBounds,
   }
 }
 
-G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
-
-
-  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
-
-  return make_mesh(*this, 1e9*1e9);
-}
-
 std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
 {
     os << "--- Half Surface Quadric ---" << std::endl;
@@ -305,7 +283,11 @@ std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
 
 G4ThreeVector G4HalfQuadric::SurfaceNormal(const G4ThreeVector& p) const
 {
+  // Might need a surface check?
   CLHEP::HepVector g(3);
+  g[0] = p[0];
+  g[1] = p[1];
+  g[2] = p[2];
   g = 2 * this->Q * g;
   G4ThreeVector grad {g[0], g[1], g[2]};
   return grad;
@@ -327,18 +309,46 @@ G4ThreeVector G4HalfQuadric::ClosestSurfacePoint(const G4ThreeVector& p) const
   return candidate_points[element_index];
 }
 
-G4HalfSurface* G4HalfQuadric::Transform(const G4AffineTransform& t)
+void G4HalfQuadric::Transform(const G4AffineTransform &t)
 {
+  G4RotationMatrix rotate = t.NetRotation(); // M_ij
+  G4ThreeVector translate = t.NetTranslation(); // T_j
+  CLHEP::HepMatrix rotate_cast(3,3);
+  CLHEP::HepVector translate_cast(3);
+  for (const auto i : {0,1,2})
+  {
+    translate_cast[i] = translate[i];
+    for (const auto j : {0,1,2})
+    {
+      rotate_cast[i][j] = rotate[i][j];
+    }
+  }
+  // this is the vector that the ORIGIN moves by, if a minus sign is missed then that is because the translation is of the object and not its occupied space.
+  const CLHEP::HepMatrix Q_prime = rotate_cast.T() * this->Q * rotate_cast;
+  const CLHEP::HepVector P_prime = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
+  const G4double R_prime = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
+
+  this->Q = Q_prime;
+  this->P = P_prime;
+  this->R = R_prime;
+}
+
+G4HalfSurface* G4HalfQuadric::CopyTransform(const G4AffineTransform& t) const
+{
+#if 0
   G4RotationMatrix rotate = t.NetRotation(); // M_ij
   G4ThreeVector translate = t.NetTranslation(); // T_j
   CLHEP::HepMatrix rotate_cast(3,3);
   CLHEP::HepVector translate_cast(3);
   for (auto i : {0,1,2})
   {
-    translate_cast[i] = translate[i];
-    for (auto j : {0,1,2})
+    // Process each lambda value
+    // Will run into div by zero here if determinant is equal to zero
+    G4double det_denom = ((1-cur_lambda*a)*((1-cur_lambda*e)*(1-cur_lambda*i)-pow(cur_lambda,2)*pow(f,2))
+                     -cur_lambda*b*(cur_lambda*b*(1-cur_lambda*i)+pow(cur_lambda,2)*c*f)-cur_lambda*c*(pow(cur_lambda,2)*b*f+cur_lambda*c*(1-cur_lambda*e)));
+    if (det_denom == 0)
     {
-      rotate_cast[i][j] = rotate[i][j];
+      continue;
     }
   }
   // this is the vector that the ORIGIN moves by, if a minus sign is missed then that is because the translation is of the object and not its occupied space.
@@ -346,6 +356,30 @@ G4HalfSurface* G4HalfQuadric::Transform(const G4AffineTransform& t)
   CLHEP::HepMatrix Q_prime = rotate_cast.T() * this->Q * rotate_cast;
   CLHEP::HepVector P_prime = 2 * (rotate_cast.T() * this->Q * translate_cast) + (rotate_cast.T() * (this->P));
   G4double R_prime = dot(this->P, translate_cast) + dot(this->Q.T() * translate_cast, translate_cast) + this->R; // was missing this->R
+#endif
+  auto transformedQuadric = new G4HalfQuadric(*this);
+  transformedQuadric->Transform(t);
 
-  return new G4HalfQuadric(Q_prime, P_prime, R_prime);
+  return transformedQuadric;
+}
+
+G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
+{
+  std::vector<G4ThreeVector> candidate_points = G4HalfQuadricLM::GetLMContourIntersections(*this, p);
+  std::vector<G4double> candidate_distances;
+
+  const G4double sign = this->Inside(p) == kInside ? -1 : 1;
+
+    candidate_point.set(x_component, y_component, z_component);
+    candidate_points.push_back(candidate_point);
+  }
+  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
+  return *min_distance;
+}
+
+G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh()
+{
+  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
+
+  return make_mesh(*this, 100*m*m);
 }
