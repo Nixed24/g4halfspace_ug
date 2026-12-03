@@ -13,8 +13,6 @@ class G4HalfQuadric : public G4HalfSurface {
   private:
     static G4RotationMatrix _transpose(const G4RotationMatrix & M);
 
-    std::vector<G4ThreeVector> GetLMContourIntersections(const G4ThreeVector& p) const;
-
     CLHEP::HepMatrix Q {CLHEP::HepMatrix(3,3,1)};
     CLHEP::HepVector P {CLHEP::HepVector(3,0)};
     G4double R {-1}; // subsequently R = -1 gives a unit sphere at the origin
@@ -35,7 +33,7 @@ class G4HalfQuadric : public G4HalfSurface {
       kSinglePlane
     };
 
-  CLHEP::HepMatrix get_Q() const;
+    CLHEP::HepMatrix get_Q() const;
     CLHEP::HepVector get_P() const;
     G4double get_R() const;
     void set_Q(const CLHEP::HepMatrix& new_Q);
@@ -43,8 +41,9 @@ class G4HalfQuadric : public G4HalfSurface {
     void set_R(G4double new_R);
 
     G4HalfQuadric() = default;
-    G4HalfQuadric(G4double R);
-    G4HalfQuadric(const CLHEP::HepMatrix& Q, const CLHEP::HepVector& P, G4double R);
+    G4HalfQuadric(const CLHEP::HepMatrix& Q, const CLHEP::HepVector& P, G4double R); // generic constructor
+    G4HalfQuadric(const CLHEP::HepVector& P, G4double R); // translated sphere constructor (NOTE: R is NOT the radius squared)
+    G4HalfQuadric(G4double R); // sphere at origin radius R^2 constructor
     G4HalfQuadric(double qxx, double qxy, double qxz,
                               double qyy, double qyz,
                                           double qzz,

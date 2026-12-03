@@ -11,13 +11,13 @@ G4CADTopology::G4CADTopology(const TopoDS_Shape& shape) : shape_(shape)
   }
 }
 
-void G4CADTopology::Traverse(const Visitor& visitor) const
+void G4CADTopology::Traverse(const Visitor& visitor, const std::size_t depth) const
 {
   if (!visitor) {
     throw std::invalid_argument("G4CADTopology requires a traversal visitor");
   }
 
-  TraverseShape(shape_, 0, visitor);
+  TraverseShape(shape_, depth, visitor);
 }
 
 void G4CADTopology::TraverseShape(const TopoDS_Shape& shape,

@@ -13,7 +13,7 @@ public:
 
   explicit G4CADTopology(const TopoDS_Shape& shape);
 
-  void Traverse(const Visitor& visitor) const;
+  void Traverse(const Visitor& visitor, std::size_t depth) const;
 
 private:
   static void TraverseShape(const TopoDS_Shape& shape,

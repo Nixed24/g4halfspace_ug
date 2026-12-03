@@ -6,15 +6,21 @@
 #include "G4PolynomialSolve.hh"
 #include "G4ImplicitSurfaceCGAL.hh"
 #include "G4SystemOfUnits.hh"
+#include "G4HalfQuadricLM.hh"
 
-G4HalfQuadric::G4HalfQuadric(G4double R) // sphere variable radius
-{
-  this->set_R(R);
-}
 G4HalfQuadric::G4HalfQuadric(const CLHEP::HepMatrix& Q, const CLHEP::HepVector& P, G4double R)
 {
   this->set_Q(Q);
   this->set_P(P);
+  this->set_R(R);
+}
+G4HalfQuadric::G4HalfQuadric(const CLHEP::HepVector& P, G4double R)
+{
+  this->set_P(P);
+  this->set_R(R);
+}
+G4HalfQuadric::G4HalfQuadric(G4double R)
+{
   this->set_R(R);
 }
 G4HalfQuadric::G4HalfQuadric(double qxx, double qxy, double qxz,
@@ -128,21 +134,6 @@ G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p, const G4ThreeV
     distances.push_back((intersection - p).mag());
   }
   return *(std::min_element(distances.begin(), distances.end()));
-}
-
-G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
-{
-  std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
-  std::vector<G4double> candidate_distances;
-
-  const G4double sign = this->Inside(p) == kInside ? -1 : 1;
-
-  for (const auto& candidate_point : candidate_points) // oh cool, copilot generated this
-  {
-    candidate_distances.push_back(sign*(candidate_point - p).mag());
-  }
-  const auto min_distance = std::min_element(candidate_distances.begin(), candidate_distances.end());
-  return *min_distance;
 }
 
 G4RotationMatrix G4HalfQuadric::GetRotationMatrix(G4ThreeVector &QEigenvalues) const
@@ -284,14 +275,6 @@ void G4HalfQuadric::GetExtent(G4ThreeVector& maxBounds,
   }
 }
 
-G4SurfaceMeshCGAL* G4HalfQuadric::GetSurfaceMesh() {
-
-
-  G4cout << "G4HalfQuadric::GetSurfaceMesh" << std::endl;
-
-  return make_mesh(*this, 1e9*1e9);
-}
-
 std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
 {
     os << "--- Half Surface Quadric ---" << std::endl;
@@ -300,14 +283,18 @@ std::ostream& G4HalfQuadric::StreamInfo(std::ostream& os) const
 
 G4ThreeVector G4HalfQuadric::SurfaceNormal(const G4ThreeVector& p) const
 {
+  // Might need a surface check?
   CLHEP::HepVector g(3);
+  g[0] = p[0];
+  g[1] = p[1];
+  g[2] = p[2];
   g = 2 * this->Q * g;
   G4ThreeVector grad {g[0], g[1], g[2]};
   return grad;
 }
 G4ThreeVector G4HalfQuadric::ClosestSurfacePoint(const G4ThreeVector& p) const
 {
-  const std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
+  const std::vector<G4ThreeVector> candidate_points = G4HalfQuadricLM::GetLMContourIntersections(*this, p);
   if (candidate_points.empty())
   {
     return {};
@@ -378,7 +365,7 @@ G4HalfSurface* G4HalfQuadric::CopyTransform(const G4AffineTransform& t) const
 
 G4double G4HalfQuadric::DistanceToSurface(const G4ThreeVector& p) const
 {
-  std::vector<G4ThreeVector> candidate_points = GetLMContourIntersections(p);
+  std::vector<G4ThreeVector> candidate_points = G4HalfQuadricLM::GetLMContourIntersections(*this, p);
   std::vector<G4double> candidate_distances;
 
   const G4double sign = this->Inside(p) == kInside ? -1 : 1;
