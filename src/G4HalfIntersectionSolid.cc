@@ -17,7 +17,6 @@ G4HalfIntersectionSolid::G4HalfIntersectionSolid(const std::vector<G4HalfSurface
                                                      :  G4HalfSolid(name),
                                                         intersectionSurfaces_(intersectionSurfaces),
                                                         subtractionSurfaces_(subtractionSurfaces)
-
 {
 }
 
@@ -30,15 +29,22 @@ G4HalfIntersectionSolid::~G4HalfIntersectionSolid()
     for (const auto s : subtractionSurfaces_)
         if (s) delete s;
 
+    delete cachedIntersectionMesh_;
 }
 
 void G4HalfIntersectionSolid::AddIntersectionSurface(G4HalfSurface *surface)
 {
+    delete cachedIntersectionMesh_;
+    cachedIntersectionMesh_ = nullptr;
+
     intersectionSurfaces_.push_back(surface);
 }
 
 void G4HalfIntersectionSolid::AddSubtractionSurface(G4HalfSurface *surface)
 {
+    delete cachedIntersectionMesh_;
+    cachedIntersectionMesh_ = nullptr;
+
     subtractionSurfaces_.push_back(surface);
 }
 
@@ -254,7 +260,7 @@ G4SurfaceMeshCGAL* G4HalfIntersectionSolid::GetSurfaceMesh() {
     if (subtractionSurfaces_.empty())
         return intersectionMesh;
 
-    sm = intersectionMesh->Subtraction(subtractionMesh, valid);
+    cachedIntersectionMesh_ = sm;
 
     return sm;
 
@@ -263,7 +269,12 @@ G4SurfaceMeshCGAL* G4HalfIntersectionSolid::GetSurfaceMesh() {
 void G4HalfIntersectionSolid::DescribeYourselfTo(G4VGraphicsScene& scene) const {
     G4cout << "G4HalfIntersectionSolid::DescribeYourselfTo" << std::endl;
 
-    auto sm = const_cast<G4HalfIntersectionSolid*>(this)->GetSurfaceMesh();
-    auto ph = sm->GetG4Polyhedron();
+    if (!cachedIntersectionMesh_)
+    {
+        G4cout << "No cached mesh detected, regenerating" << G4endl;
+        cachedIntersectionMesh_ = const_cast<G4HalfIntersectionSolid*>(this)->GetSurfaceMesh();
+    }
+
+    const auto ph = cachedIntersectionMesh_->GetG4Polyhedron();
     scene.AddPrimitive(*ph);
 }

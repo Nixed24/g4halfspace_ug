@@ -13,6 +13,7 @@ class G4HalfIntersectionSolid : public G4HalfSolid
 {
     std::vector<G4HalfSurface*> intersectionSurfaces_;
     std::vector<G4HalfSurface*> subtractionSurfaces_;
+    mutable G4SurfaceMeshCGAL* cachedIntersectionMesh_{nullptr};
 
 protected:
     void GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& normal) const override;
