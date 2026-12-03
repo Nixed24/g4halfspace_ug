@@ -11,7 +11,7 @@
 #include "Geom_Surface.hxx"
 #include "Geom_ElementarySurface.hxx"
 #include "Geom_Plane.hxx"
-
+namespace occ = opencascade;
 NCollection_List<TopoDS_Shape> G4CADPlaneResolver::GetSurfaces(const TopoDS_Shape& solid_shape)
 {
     // Hierarchy: 0/special: Compound; 1: CompSolid; 2: Solid, 3: Shell, 4: Face, 5: Wire, 6: Edge, 7: Vertex
