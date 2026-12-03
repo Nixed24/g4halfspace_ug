@@ -5,7 +5,6 @@
 #include "G4HalfSolid.hh"
 #include <vector>
 #include <memory>
-#include <utility>
 #include "G4VSolid.hh"
 #include "G4SurfaceMeshCGAL.hh"
 
@@ -13,7 +12,6 @@ class G4HalfIntersectionSolid : public G4HalfSolid
 {
     std::vector<G4HalfSurface*> intersectionSurfaces_;
     std::vector<G4HalfSurface*> subtractionSurfaces_;
-    mutable G4SurfaceMeshCGAL* cachedIntersectionMesh_{nullptr};
 
 protected:
     void GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& normal) const override;
@@ -52,7 +50,6 @@ public:
     G4GeometryType GetEntityType() const override;
     G4bool CalculateExtent(const EAxis pAxis, const G4VoxelLimits& pVoxelLimit, const G4AffineTransform& pTransform,
                           G4double& pMin, G4double& pMax) const override;
-    void DescribeYourselfTo(G4VGraphicsScene& scene) const override;
     std::ostream& StreamInfo(std::ostream& os) const override;
     G4SurfaceMeshCGAL* GetSurfaceMesh() override;
 };

@@ -1,4 +1,6 @@
 #include "G4HalfSolid.hh"
+#include "G4VGraphicsScene.hh"
+#include "G4Polyhedron.hh"
 
 G4double G4HalfSolid::Intersection(const G4ThreeVector& p, const G4HalfSolid& solid) const
 {
@@ -145,4 +147,17 @@ G4ThreeVector G4HalfSolid::SurfaceNormal(const G4ThreeVector& p) const
     if (this->Inside(p) == kSurface) this->GetOnSurfaceNormal(p, normal);
 
     return normal;
+}
+
+void G4HalfSolid::DescribeYourselfTo(G4VGraphicsScene& scene) const {
+    G4cout << "G4HalfIntersectionSolid::DescribeYourselfTo" << std::endl;
+
+    if (!cachedMesh_)
+    {
+        G4cout << "No cached mesh detected, regenerating" << G4endl;
+        cachedMesh_ = const_cast<G4HalfSolid*>(this)->GetSurfaceMesh();
+    }
+
+    const auto ph = cachedMesh_->GetG4Polyhedron();
+    scene.AddPrimitive(*ph);
 }
