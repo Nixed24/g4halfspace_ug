@@ -57,7 +57,7 @@ class G4HalfQuadric : public G4HalfSurface {
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const override;
 
     G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const override;
-    G4double DistanceToSurface(const G4ThreeVector&p) const override;
+    G4double DistanceToSurface(const G4ThreeVector& p) const override;
 
     G4RotationMatrix GetRotationMatrix(G4ThreeVector &QEigenvalues) const;
     QuadricType IdentifyQuadricType() const;
