@@ -1,14 +1,22 @@
 #ifndef G4_TRIM_SURFACE_HH
 #define G4_TRIM_SURFACE_HH
 
+#include <vector>
+
+#pragma push_macro("Handle")
+#undef Handle
+
+#include "G4HalfSolid.hh"
+#include "G4HalfSurface.hh"
+
+#pragma pop_macro("Handle")
+
 #include "TopoDS_Shape.hxx"
 #include "TopoDS_Face.hxx"
 #include "TopoDS_Wire.hxx"
 #include "TopoDS_Edge.hxx"
-#include "G4HalfSurface.hh"
-#include <vector>
 
-struct FaceData
+struct SurfaceData
 {
     TopoDS_Face face;
     std::vector<TopoDS_Wire> wire;
@@ -17,14 +25,21 @@ struct FaceData
 
 class G4TrimSurface
 {
-    std::vector<FaceData> surfaces_;
+    std::vector<SurfaceData> surfaces_;
+
+    static G4bool ShareEdge(const SurfaceData& surface1, const SurfaceData& surface2);
 
 public:
     G4TrimSurface(const TopoDS_Shape & solid_shape);
 
     void LoadSurfaceData(const TopoDS_Shape& solid_shape);
     void PrintTrimCurves() const;
-    std::vector<G4HalfSurface*> GetHalfSurfaceList() const;
+
+    static G4HalfSurface* ConvertToHalfPlane(const SurfaceData& surface);
+    static G4HalfSurface* ConvertToHalfSphere(const SurfaceData& surface);
+
+    std::vector<G4HalfSolid*> GetSolids();
+    G4HalfSolid* GetUnionSolid();
 };
 
 #endif

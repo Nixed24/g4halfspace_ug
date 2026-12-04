@@ -1,12 +1,18 @@
 #include "G4TrimSurface.hh"
 
 #include "G4CADTopology.hh"
+#include "G4HalfPlane.hh"
+#include "G4HalfSphere.hh"
+#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfUnionSolid.hh"
 
 #include "TopoDS.hxx"
 #include "TopExp_Explorer.hxx"
 #include "BRep_Tool.hxx"
 #include "Geom_TrimmedCurve.hxx"
 #include "Geom_Circle.hxx"
+#include "Geom_SphericalSurface.hxx"
+#include "Geom_Plane.hxx"
 
 G4TrimSurface::G4TrimSurface(const TopoDS_Shape &solid_shape)
 {
@@ -20,7 +26,7 @@ void G4TrimSurface::LoadSurfaceData(const TopoDS_Shape &solid_shape)
         {
             if (shape.ShapeType() != TopAbs_FACE) return;
 
-            FaceData data;
+            SurfaceData data;
             data.face = TopoDS::Face(shape);
 
             for (TopExp_Explorer wireExp(data.face, TopAbs_WIRE); wireExp.More(); wireExp.Next())
@@ -46,20 +52,145 @@ void G4TrimSurface::LoadSurfaceData(const TopoDS_Shape &solid_shape)
     );
 }
 
-std::vector<G4HalfSurface*> G4TrimSurface::GetHalfSurfaceList() const
+G4HalfSurface *G4TrimSurface::ConvertToHalfPlane(const SurfaceData &surface)
 {
+    const Handle_Geom_Surface geometry = BRep_Tool::Surface(surface.face);
+    const auto plane = Handle_Geom_Plane::DownCast(geometry);
+
+    if (plane.IsNull())
+        throw std::invalid_argument("Passed in surface not a plane");
+
+    G4ThreeVector normal =
+    {
+        plane->Axis().Direction().X(),
+        plane->Axis().Direction().Y(),
+        plane->Axis().Direction().Z()
+    };
+
+    if (surface.face.Orientation() == TopAbs_REVERSED) {
+        normal = -normal;
+    }
+
+    const G4ThreeVector planePoint =
+    {
+        plane->Location().X(),
+        plane->Location().Y(),
+        plane->Location().Z()
+    };
+
+    const G4double d = normal.dot(planePoint);
+
+    return new G4HalfPlane(normal.unit(), d);
+}
+
+G4HalfSurface *G4TrimSurface::ConvertToHalfSphere(const SurfaceData &surface)
+{
+    const Handle_Geom_Surface geometry = BRep_Tool::Surface(surface.face);
+    const Handle_Geom_SphericalSurface sphere = Handle_Geom_SphericalSurface::DownCast(geometry);
+
+    if (sphere.IsNull())
+        throw std::invalid_argument("Passed in surface is not a spherical surface.");
+
+    const G4ThreeVector centre =
+    {
+        sphere->Location().X(),
+        sphere->Location().Y(),
+        sphere->Location().Z()
+    };
+    const G4double radius = sphere->Radius();
+
+    return new G4HalfSphere(radius, centre);
+}
+
+G4bool G4TrimSurface::ShareEdge(const SurfaceData &surface1, const SurfaceData &surface2)
+{
+    for (const auto& edge1 : surface1.edge)
+    {
+        for (const auto& edge2 : surface2.edge)
+        {
+            if (edge1.IsSame(edge2))
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+std::vector<G4HalfSolid*> G4TrimSurface::GetSolids()
+{
+    std::vector<std::pair<const SurfaceData*, G4HalfSurface*>> halfCADPair;
+    halfCADPair.reserve(surfaces_.size());
+
     for (const auto& surface : surfaces_)
     {
+        G4String surfaceName = BRep_Tool::Surface(surface.face)->DynamicType()->Name();
+        std::pair<const SurfaceData*, G4HalfSurface*> newPair;
+        newPair.first = &surface;
 
+        if (surfaceName == "Geom_Plane")
+        {
+            newPair.second = ConvertToHalfPlane(surface);
+        }
+        if (surfaceName == "Geom_SphericalSurface")
+        {
+            newPair.second = ConvertToHalfSphere(surface);
+        }
+
+        halfCADPair.push_back(newPair);
     }
+
+    std::vector<G4bool> visited(surfaces_.size(), false);
+    std::vector<std::vector<G4HalfSurface*>> surfaceGroups;
+
+    for (int i = 0; i < surfaces_.size(); ++i)
+    {
+        if (visited[i]) continue;
+        visited[i] = true;
+
+        std::vector<G4HalfSurface*> surfaces;
+        std::vector<G4int> stack{i};
+
+        std::cout << "i = " << i << std::endl;
+        while (!stack.empty())
+        {
+            const G4int current = stack.back();
+
+            surfaces.push_back(halfCADPair[current].second);
+            stack.pop_back();
+            for (int j = 0; j < surfaces_.size(); ++j)
+            {
+                std::cout << "j = " << j << std::endl;
+                if (visited[j]) continue;
+
+                if (ShareEdge(surfaces_[j], surfaces_[current]))
+                {
+                    visited[j] = true;
+                    stack.push_back(j);
+                }
+            }
+        }
+        surfaceGroups.push_back(surfaces);
+    }
+
+    std::vector<G4HalfSolid*> solidList;
+
+    for (const auto &surfaceList : surfaceGroups)
+    {
+        const auto solid = new G4HalfIntersectionSolid(surfaceList, {});
+        solidList.push_back(solid);
+    }
+
+    return solidList;
 }
 
 void G4TrimSurface::PrintTrimCurves() const
 {
-    for (auto surface : surfaces_)
+    for (const auto& surface : surfaces_)
     {
         std::cout << "Face: " << BRep_Tool::Surface(surface.face)->DynamicType()->Name() << std::endl;
-        for (const auto edge : surface.edge)
+        for (const auto& edge : surface.edge)
         {
             double first = 0.0;
             double last = 0.0;
@@ -111,4 +242,10 @@ void G4TrimSurface::PrintTrimCurves() const
             }
         }
     }
+}
+
+G4HalfSolid* G4TrimSurface::GetUnionSolid()
+{
+    auto solidList = GetSolids();
+    return new G4HalfUnionSolid(solidList, {});
 }
