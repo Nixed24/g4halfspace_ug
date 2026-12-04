@@ -7,10 +7,19 @@
 #include "G4PVPlacement.hh"
 #include "G4SystemOfUnits.hh"
 
+
 #include "G4CADLoader.hh"
 #include "G4CADTopology.hh"
+
+#pragma push_macro("Handle")
+#undef Handle
+
+#include "G4HalfIntersectionSolid.hh"
 #include "G4CADPlaneResolver.hh"
-#include "G4HalfIntersectionSolid.hh" // Resolving CGAL and OpenCASCADE naming conflicts
+
+#pragma pop_macro("Handle")
+
+#include "G4TrimSurface.hh"
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
     : fCADFilename(cadFilename)
@@ -20,7 +29,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
     std::vector<G4HalfIntersectionSolid*> solids;
-#if 1
+#if 0
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
       [&topologyNodeCount](const TopoDS_Shape& shape, std::size_t) {
@@ -31,7 +40,6 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       1);
   G4cout << "Loaded CAD topology with " << topologyNodeCount << " nodes"
          << G4endl;
-#endif
     G4CADTopology(cadShape).Traverse(
         [&solids](const TopoDS_Shape& shape, std::size_t) {
             if (shape.ShapeType() == TopAbs_SOLID) // solids
@@ -48,6 +56,17 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
         },
         1);
     std::cout<< "Number of solids in cadShape: " << solids.size() << std::endl;
+#endif
+
+    G4TrimSurface trimTest(cadShape);
+    trimTest.PrintTrimCurves();
+    const auto solidTrims = trimTest.GetSolids();
+
+    for (const auto& solid : solidTrims)
+    {
+        solid->StreamInfo(G4cout);
+    }
+
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* world_mat = nist->FindOrBuildMaterial("G4_Galactic");
 
@@ -58,7 +77,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
-  auto* placeholderSolid = solids[0];
+  auto placeholderSolid = trimTest.GetUnionSolid();
   auto* placeholderLogical = new G4LogicalVolume(
       placeholderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,

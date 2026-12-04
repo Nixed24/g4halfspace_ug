@@ -18,8 +18,11 @@ protected:
 
     virtual void GetOnSurfaceNormal(const G4ThreeVector&, G4ThreeVector&) const = 0;
 
+    mutable G4SurfaceMeshCGAL* cachedMesh_{nullptr};
+
 public:
-    G4HalfSolid(const G4String& name) : G4VSolid(name) {};
+    G4HalfSolid(const G4String& name) : G4VSolid(name) {}
+    ~G4HalfSolid() override {delete cachedMesh_;}
 
     virtual G4double ImplicitFunction(const G4ThreeVector&) const = 0;
 
@@ -53,6 +56,8 @@ public:
     virtual G4HalfSolid* Transform(const G4AffineTransform& t) const = 0;
 
     virtual G4SurfaceMeshCGAL* GetSurfaceMesh() = 0;
+
+    void DescribeYourselfTo(G4VGraphicsScene &scene) const override;
 };
 
 #endif //GEANT4_G4HALFSOLID_HH
