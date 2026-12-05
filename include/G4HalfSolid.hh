@@ -7,16 +7,17 @@
 
 class G4HalfSurface;
 
+struct RayHit
+{
+    const G4HalfSurface* targetSurface;
+    G4bool isSubtraction;
+    G4ThreeVector intersection;
+    G4double distance;
+};
+
 class G4HalfSolid : public G4VSolid
 {
 protected:
-    struct RayHit
-    {
-        const G4HalfSurface* targetSurface;
-        G4bool isSubtraction;
-        G4ThreeVector intersection;
-        G4double distance;
-    };
 
     virtual void GetOnSurfaceNormal(const G4ThreeVector&, G4ThreeVector&) const = 0;
 
