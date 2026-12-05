@@ -48,6 +48,11 @@ void G4HalfIntersectionSolid::AddSubtractionSurface(G4HalfSurface *surface)
     subtractionSurfaces_.push_back(surface);
 }
 
+std::vector<G4HalfSurface *> G4HalfIntersectionSolid::GetIntersectionSurfaces() const
+{
+    return intersectionSurfaces_;
+}
+
 G4double G4HalfIntersectionSolid::ImplicitFunction(const G4ThreeVector &p) const
 {
     G4double intersectionImplicitFunction = -kInfinity;

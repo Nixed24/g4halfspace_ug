@@ -36,6 +36,7 @@ public:
     void AddIntersectionSurface(G4HalfSurface* surface);
     void AddSubtractionSurface(G4HalfSurface* surface);
 
+    std::vector<G4HalfSurface*> GetIntersectionSurfaces() const;
 
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
 
