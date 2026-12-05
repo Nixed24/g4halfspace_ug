@@ -5,6 +5,8 @@
 #include "G4HalfSurface.hh"
 #include "G4SurfaceMeshCGAL.hh"
 
+class G4HalfSurface;
+
 class G4HalfSolid : public G4VSolid
 {
 protected:
