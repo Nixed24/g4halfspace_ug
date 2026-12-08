@@ -40,7 +40,7 @@ G4double G4HalfQuartic::ImplicitFunction(const G4ThreeVector& p) const
     return S_term + O_term + Q_term + U_term + P_term + this->R;
 }
 
-G4ThreeVector G4HalfQuartic::RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const
+std::vector<G4ThreeVector> G4HalfQuartic::RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const
 {
     CLHEP::HepVector _p_squared(3);
     CLHEP::HepVector _p(3);
