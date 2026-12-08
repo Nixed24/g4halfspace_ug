@@ -157,7 +157,7 @@ G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4Three
     return signedDistance;
 }
 
-G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &p, G4HalfSurface* closestSurface) const
+G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &p, G4HalfSurface*& closestSurface) const
 {
     using VectorSurfacePair = std::pair<G4ThreeVector, G4HalfSurface*>;
     std::vector<VectorSurfacePair> intersectionPointsOnSurface;
