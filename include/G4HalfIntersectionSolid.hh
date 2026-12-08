@@ -36,7 +36,7 @@ public:
     void AddIntersectionSurface(G4HalfSurface* surface);
     void AddSubtractionSurface(G4HalfSurface* surface);
 
-    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p, G4HalfSurface* closestSurface) const;
+    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const;
 
     std::vector<G4HalfSurface*> GetIntersectionSurfaces() const;
 

@@ -157,21 +157,17 @@ G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4Three
     return signedDistance;
 }
 
-G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &p, G4HalfSurface* closestSurface) const
+G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &p) const
 {
-    using VectorSurfacePair = std::pair<G4ThreeVector, G4HalfSurface*>;
-    std::vector<VectorSurfacePair> intersectionPointsOnSurface;
-    std::vector<VectorSurfacePair> subtractionPointsOnSurface;
+    std::vector<G4ThreeVector> intersectionPointsOnSurface;
+    std::vector<G4ThreeVector> subtractionPointsOnSurface;
 
     for (const auto& intersectionSurface : intersectionSurfaces_)
     {
         if (this->Inside(p) == kSurface && intersectionSurface->Inside(p) == kSurface)
             return p;
 
-        VectorSurfacePair intersectionPoint;
-        intersectionPoint.first = intersectionSurface->ClosestSurfacePoint(p);
-        intersectionPoint.second = intersectionSurface;
-        intersectionPointsOnSurface.push_back(intersectionPoint);
+        intersectionPointsOnSurface.push_back(intersectionSurface->ClosestSurfacePoint(p));
     }
 
     for (const auto& subtractionSurface : subtractionSurfaces_)
@@ -179,41 +175,40 @@ G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &
         if (this->Inside(p) == kSurface && subtractionSurface->Inside(p) == kSurface)
             return p;
 
-        VectorSurfacePair subtractionPoint;
-        subtractionPoint.first = subtractionSurface->ClosestSurfacePoint(p);
-        subtractionPoint.second = subtractionSurface;
-        subtractionPointsOnSurface.push_back(subtractionPoint);
+        subtractionPointsOnSurface.push_back(subtractionSurface->ClosestSurfacePoint(p));
     }
 
     std::sort(intersectionPointsOnSurface.begin(), intersectionPointsOnSurface.end(),
-            [&p](const VectorSurfacePair& a, const VectorSurfacePair& b)
+            [&p](const G4ThreeVector& a, const G4ThreeVector& b)
             {
-                const G4double distanceA = (p - a.first).mag();
-                const G4double distanceB = (p - b.first).mag();
+                const G4double distanceA = (p - a).mag();
+                const G4double distanceB = (p - b).mag();
 
                 return distanceA < distanceB;
             });
 
     std::sort(subtractionPointsOnSurface.begin(), subtractionPointsOnSurface.end(),
-            [&p](const VectorSurfacePair& a, const VectorSurfacePair& b)
+            [&p](const G4ThreeVector& a, const G4ThreeVector& b)
             {
-                const G4double distanceA = (p - a.first).mag();
-                const G4double distanceB = (p - b.first).mag();
+                const G4double distanceA = (p - a).mag();
+                const G4double distanceB = (p - b).mag();
 
                 return distanceA < distanceB;
             });
 
-    const G4bool useIntersection = (p - intersectionPointsOnSurface.begin()->first).mag()
-                           < (p - subtractionPointsOnSurface.begin()->first).mag();
+    G4bool useIntersection = subtractionSurfaces_.empty();
+
+    if (!useIntersection)
+    {
+        useIntersection = (p - intersectionPointsOnSurface[0]).mag() < (p - subtractionPointsOnSurface[0]).mag();
+    }
 
     if (useIntersection)
     {
-        if (closestSurface) *closestSurface = *intersectionPointsOnSurface.begin()->second;
-        return intersectionPointsOnSurface.begin()->first;
+        return intersectionPointsOnSurface[0];
     }
 
-    if (closestSurface) *closestSurface = *subtractionPointsOnSurface.begin()->second;
-    return subtractionPointsOnSurface.begin()->first;
+    return subtractionPointsOnSurface[0];
 }
 
 void G4HalfIntersectionSolid::GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& norm) const
