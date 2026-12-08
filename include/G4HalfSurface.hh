@@ -15,7 +15,7 @@ public:
     G4HalfSurface()= default;
     virtual ~G4HalfSurface() = default;
 
-    EInside Inside(const G4ThreeVector& p) const;
+    virtual EInside Inside(const G4ThreeVector& p) const;
 
     virtual G4double ImplicitFunction(const G4ThreeVector& p) const = 0;
 
