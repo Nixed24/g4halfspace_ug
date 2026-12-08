@@ -11,6 +11,7 @@ class G4HalfRRP : public G4HalfSurface
 public:
     G4HalfRRP(G4double xmin, G4double xmax, G4double ymin, G4double ymax, G4double zmin, G4double zmax);
     G4HalfRRP(const G4ThreeVector &d, const G4ThreeVector &c);
+    G4HalfRRP(G4HalfIntersectionSolid *s);
     ~G4HalfRRP() override;
 
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
