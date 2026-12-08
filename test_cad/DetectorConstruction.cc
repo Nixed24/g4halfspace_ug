@@ -19,6 +19,7 @@
 
 #pragma pop_macro("Handle")
 
+#include "G4HalfRRP.hh"
 #include "G4TrimSurface.hh"
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
@@ -56,7 +57,6 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
         },
         1);
     std::cout<< "Number of solids in cadShape: " << solids.size() << std::endl;
-#endif
 
     G4TrimSurface trimTest(cadShape);
     trimTest.PrintTrimCurves();
@@ -66,6 +66,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
     {
         solid->StreamInfo(G4cout);
     }
+#endif
 
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* world_mat = nist->FindOrBuildMaterial("G4_Galactic");
@@ -77,9 +78,10 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
-  auto placeholderSolid = trimTest.GetUnionSolid();
+  auto placeholderSurface = new G4HalfRRP(1*m, 1*m, 1*m, 1*m, 1*m, 1*m);
+  const auto placeHolderSolid = new G4HalfIntersectionSolid({placeholderSurface}, {});
   auto* placeholderLogical = new G4LogicalVolume(
-      placeholderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
+      placeHolderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,
                     "CADPlaceholder", worldLogical, false, 0);
 
