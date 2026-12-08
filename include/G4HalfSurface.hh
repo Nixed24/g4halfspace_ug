@@ -21,7 +21,7 @@ public:
 
     virtual std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const = 0;
 
-    virtual G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const = 0;
+    virtual G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const;
     virtual G4double DistanceToSurface(const G4ThreeVector&p) const = 0;
 
     // This will involve taking a gradient of the implicit function and evaluating it at p
