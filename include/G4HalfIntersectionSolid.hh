@@ -36,6 +36,8 @@ public:
     void AddIntersectionSurface(G4HalfSurface* surface);
     void AddSubtractionSurface(G4HalfSurface* surface);
 
+    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p, G4HalfSurface* closestSurface) const;
+
     std::vector<G4HalfSurface*> GetIntersectionSurfaces() const;
 
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
@@ -46,7 +48,7 @@ public:
 
     G4double SignedDistance(const G4ThreeVector&, G4ThreeVector*, const G4bool) const override;
 
-    G4HalfSolid* Transform(const G4AffineTransform& t) const override;
+    G4HalfIntersectionSolid* Transform(const G4AffineTransform& t) const override;
 
     G4GeometryType GetEntityType() const override;
     G4bool CalculateExtent(const EAxis pAxis, const G4VoxelLimits& pVoxelLimit, const G4AffineTransform& pTransform,
