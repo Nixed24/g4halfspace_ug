@@ -23,14 +23,14 @@ struct SurfaceData
     std::vector<TopoDS_Edge> edge;
 };
 
-class G4TrimSurface
+class G4DominikConversion
 {
     std::vector<SurfaceData> surfaces_;
 
     static G4bool ShareEdge(const SurfaceData& surface1, const SurfaceData& surface2);
 
 public:
-    G4TrimSurface(const TopoDS_Shape & solid_shape);
+    G4DominikConversion(const TopoDS_Shape & solid_shape);
 
     void LoadSurfaceData(const TopoDS_Shape& solid_shape);
     void PrintTrimCurves() const;
