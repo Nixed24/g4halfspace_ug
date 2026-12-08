@@ -1,4 +1,4 @@
-#include "G4TrimSurface.hh"
+#include "G4DominikConversion.hh"
 
 #include "G4CADTopology.hh"
 #include "G4HalfPlane.hh"
@@ -14,12 +14,12 @@
 #include "Geom_SphericalSurface.hxx"
 #include "Geom_Plane.hxx"
 
-G4TrimSurface::G4TrimSurface(const TopoDS_Shape &solid_shape)
+G4DominikConversion::G4DominikConversion(const TopoDS_Shape &solid_shape)
 {
     LoadSurfaceData(solid_shape);
 }
 
-void G4TrimSurface::LoadSurfaceData(const TopoDS_Shape &solid_shape)
+void G4DominikConversion::LoadSurfaceData(const TopoDS_Shape &solid_shape)
 {
     G4CADTopology(solid_shape).Traverse(
         [this](const TopoDS_Shape &shape, std::size_t)
@@ -52,7 +52,7 @@ void G4TrimSurface::LoadSurfaceData(const TopoDS_Shape &solid_shape)
     );
 }
 
-G4HalfSurface *G4TrimSurface::ConvertToHalfPlane(const SurfaceData &surface)
+G4HalfSurface *G4DominikConversion::ConvertToHalfPlane(const SurfaceData &surface)
 {
     const Handle_Geom_Surface geometry = BRep_Tool::Surface(surface.face);
     const auto plane = Handle_Geom_Plane::DownCast(geometry);
@@ -83,7 +83,7 @@ G4HalfSurface *G4TrimSurface::ConvertToHalfPlane(const SurfaceData &surface)
     return new G4HalfPlane(normal.unit(), d);
 }
 
-G4HalfSurface *G4TrimSurface::ConvertToHalfSphere(const SurfaceData &surface)
+G4HalfSurface *G4DominikConversion::ConvertToHalfSphere(const SurfaceData &surface)
 {
     const Handle_Geom_Surface geometry = BRep_Tool::Surface(surface.face);
     const Handle_Geom_SphericalSurface sphere = Handle_Geom_SphericalSurface::DownCast(geometry);
@@ -102,7 +102,7 @@ G4HalfSurface *G4TrimSurface::ConvertToHalfSphere(const SurfaceData &surface)
     return new G4HalfSphere(radius, centre);
 }
 
-G4bool G4TrimSurface::ShareEdge(const SurfaceData &surface1, const SurfaceData &surface2)
+G4bool G4DominikConversion::ShareEdge(const SurfaceData &surface1, const SurfaceData &surface2)
 {
     for (const auto& edge1 : surface1.edge)
     {
@@ -118,7 +118,7 @@ G4bool G4TrimSurface::ShareEdge(const SurfaceData &surface1, const SurfaceData &
     return false;
 }
 
-std::vector<G4HalfSolid*> G4TrimSurface::GetSolids()
+std::vector<G4HalfSolid*> G4DominikConversion::GetSolids()
 {
     std::vector<std::pair<const SurfaceData*, G4HalfSurface*>> halfCADPair;
     halfCADPair.reserve(surfaces_.size());
@@ -185,7 +185,7 @@ std::vector<G4HalfSolid*> G4TrimSurface::GetSolids()
     return solidList;
 }
 
-void G4TrimSurface::PrintTrimCurves() const
+void G4DominikConversion::PrintTrimCurves() const
 {
     for (const auto& surface : surfaces_)
     {
@@ -244,7 +244,7 @@ void G4TrimSurface::PrintTrimCurves() const
     }
 }
 
-G4HalfSolid* G4TrimSurface::GetUnionSolid()
+G4HalfSolid* G4DominikConversion::GetUnionSolid()
 {
     auto solidList = GetSolids();
     return new G4HalfUnionSolid(solidList, {});

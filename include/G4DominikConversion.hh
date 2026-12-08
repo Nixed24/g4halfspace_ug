@@ -1,5 +1,5 @@
-#ifndef G4_TRIM_SURFACE_HH
-#define G4_TRIM_SURFACE_HH
+#ifndef G4_DOMINIK_CONVERSION_HH
+#define G4_DOMINIK_CONVERSION_HH
 
 #include <vector>
 
