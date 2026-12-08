@@ -18,10 +18,15 @@ G4HalfUnionSolid::~G4HalfUnionSolid()
 {
     for (const auto s : unionSolids_)
         if (s) delete s;
+
+    delete cachedMesh_;
 }
 
 void G4HalfUnionSolid::AddUnionSolid(G4HalfSolid *unionSolid)
 {
+    delete cachedMesh_;
+    cachedMesh_ = nullptr;
+
     unionSolids_.push_back(unionSolid);
 }
 
@@ -137,10 +142,3 @@ G4SurfaceMeshCGAL* G4HalfUnionSolid::GetSurfaceMesh() {
 
 }
 
-void G4HalfUnionSolid::DescribeYourselfTo(G4VGraphicsScene& scene) const {
-    G4cout << "G4HalfUnionSolid::DescribeYourselfTo" << std::endl;
-
-    auto sm = const_cast<G4HalfUnionSolid*>(this)->GetSurfaceMesh();
-    auto ph = sm->GetG4Polyhedron();
-    scene.AddPrimitive(*ph);
-}
