@@ -45,12 +45,12 @@ std::vector<G4ThreeVector> G4HalfSphere::RayIntersection(const G4ThreeVector &p,
 G4double G4HalfSphere::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVector &v) const
 {
     if (v.mag() == 0)
-        throw std::logic_error("G4HalfEllipsoid::DistanceToSurface: Cannot pass 0 length direction vector.");
+        throw std::logic_error("G4HalfEllipsoid::SignedDistance: Cannot pass 0 length direction vector.");
 
     return (p - RayIntersection(p, v)[0]).mag();
 }
 
-G4double G4HalfSphere::DistanceToSurface(const G4ThreeVector &p) const
+G4double G4HalfSphere::SignedDistance(const G4ThreeVector &p) const
 {
     const G4ThreeVector q = p - centre_;
 

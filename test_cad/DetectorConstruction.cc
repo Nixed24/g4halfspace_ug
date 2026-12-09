@@ -14,13 +14,13 @@
 #pragma push_macro("Handle")
 #undef Handle
 
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "G4CADPlaneResolver.hh"
 
 #pragma pop_macro("Handle")
 
 #include "G4HalfRRP.hh"
-#include "G4TrimSurface.hh"
+#include "G4HalfSolid.hh"
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
     : fCADFilename(cadFilename)
@@ -29,7 +29,7 @@ DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
-    std::vector<G4HalfIntersectionSolid*> solids;
+    std::vector<G4HalfConvexSolid*> solids;
 #if 0
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
@@ -45,7 +45,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
         [&solids](const TopoDS_Shape& shape, std::size_t) {
             if (shape.ShapeType() == TopAbs_SOLID) // solids
             {
-                auto* new_solid = new G4HalfIntersectionSolid();
+                auto* new_solid = new G4HalfConvexSolid();
                 std::vector<G4HalfPlane> plane_vec = G4CADPlaneResolver::MakeConvexPolyhedron(shape);
                 for (auto& plane : plane_vec)
                 {
@@ -79,7 +79,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
   auto placeholderSurface = new G4HalfRRP(1*m, 1*m, 1*m, 1*m, 1*m, 1*m);
-  const auto placeHolderSolid = new G4HalfIntersectionSolid({placeholderSurface}, {});
+    auto convexSolid = new G4HalfConvexSolid({placeholderSurface});
+  const auto placeHolderSolid = new G4HalfSolid({convexSolid}, "PlaceHolder");
   auto* placeholderLogical = new G4LogicalVolume(
       placeHolderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,

@@ -6,7 +6,7 @@
 #define GEANT4HALFSPACE_G4CADPLANERESOLVER_HH
 
 #include "G4HalfPlane.hh"
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "TopoDS_Shape.hxx"
 #include "NCollection_List.hxx"
 

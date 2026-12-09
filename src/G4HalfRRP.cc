@@ -16,7 +16,7 @@ G4HalfRRP::G4HalfRRP(G4double xmin, G4double xmax, G4double ymin, G4double ymax,
     });
 
 
-    this->CachedSolid = new G4HalfIntersectionSolid(faceList, {}, "G4HalfRRP");
+    this->CachedSolid = new G4HalfConvexSolid(faceList);
 }
 
 G4HalfRRP::G4HalfRRP(const G4ThreeVector &d, const G4ThreeVector &c)
@@ -27,7 +27,7 @@ G4HalfRRP::G4HalfRRP(const G4ThreeVector &d, const G4ThreeVector &c)
     )
 {}
 
-G4HalfRRP::G4HalfRRP(G4HalfIntersectionSolid *s) : CachedSolid(s)
+G4HalfRRP::G4HalfRRP(G4HalfConvexSolid *s) : CachedSolid(s)
 {}
 
 G4HalfRRP::~G4HalfRRP()
@@ -42,40 +42,17 @@ G4double G4HalfRRP::ImplicitFunction(const G4ThreeVector &p) const
 
 std::vector<G4ThreeVector> G4HalfRRP::RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const
 {
-    std::vector<RayHit> rayHits;
-    std::vector<G4ThreeVector> hits;
-
-    CachedSolid->GetSolidRayIntersections(p, v, rayHits, false);
-
-    for (const auto& rayHit : rayHits)
-    {
-        hits.push_back(rayHit.intersection);
-    }
-
-    return hits;
+    return CachedSolid->RayIntersection(p, v);
 }
 
-G4double G4HalfRRP::DistanceToSurface(const G4ThreeVector &p) const
+G4double G4HalfRRP::SignedDistance(const G4ThreeVector &p) const
 {
-    if (this->Inside(p) == kInside) return -CachedSolid->DistanceToOut(p);
-    if (this->Inside(p) == kOutside) return CachedSolid->DistanceToIn(p);
-    return 0;
-}
-
-G4double G4HalfRRP::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVector &v) const
-{
-    if (this->Inside(p) == kInside) return -CachedSolid->DistanceToOut(p, v, false, nullptr, nullptr);
-    if (this->Inside(p) == kOutside) return CachedSolid->DistanceToIn(p, v);
-    return 0;
+    return CachedSolid->SignedDistance(p);
 }
 
 void G4HalfRRP::Transform(const G4AffineTransform &t)
 {
-    const auto transformedSolid = CachedSolid->Transform(t);
-
-    delete CachedSolid;
-
-    CachedSolid = transformedSolid;
+    CachedSolid->Transform(t);
 }
 
 G4ThreeVector G4HalfRRP::ClosestSurfacePoint(const G4ThreeVector &p) const
@@ -90,15 +67,9 @@ G4ThreeVector G4HalfRRP::SurfaceNormal(const G4ThreeVector &p) const
     return CachedSolid->SurfaceNormal(surfacePoint);
 }
 
-void G4HalfRRP::GetExtent(G4ThreeVector &maxBounds, G4ThreeVector &minBounds, const G4ThreeVector &boundLimit) const
-{
-    maxBounds = boundLimit;
-    minBounds = -boundLimit;
-}
-
 G4HalfSurface *G4HalfRRP::CopyTransform(const G4AffineTransform &t) const
 {
-    return new G4HalfRRP(CachedSolid->Transform(t));
+    return new G4HalfRRP(CachedSolid->CopyTransform(t));
 }
 
 G4SurfaceMeshCGAL *G4HalfRRP::GetSurfaceMesh()

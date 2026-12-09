@@ -25,7 +25,7 @@ public:
 
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const override;
 
-    G4double DistanceToSurface(const G4ThreeVector& p) const override;
+    G4double SignedDistance(const G4ThreeVector& p) const override;
     G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const override;
 
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector& p) const override;
@@ -33,8 +33,6 @@ public:
 
     void Transform(const G4AffineTransform& t) override;
     G4HalfSurface* CopyTransform(const G4AffineTransform& t) const override;
-
-    void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const override;
 
     G4SurfaceMeshCGAL* GetSurfaceMesh() override;
 
