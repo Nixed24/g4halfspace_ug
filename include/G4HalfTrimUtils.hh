@@ -6,8 +6,8 @@
 
 namespace G4HalfTrimUtils
 {
-    static G4HalfSurface* ConvertToHalfPlane(const TopoDS_Face& face);
-    static G4HalfSurface* ConvertToHalfSphere(const TopoDS_Face& face);
+    G4HalfSurface* ConvertToHalfPlane(const TopoDS_Face& face);
+    G4HalfSurface* ConvertToHalfSphere(const TopoDS_Face& face);
 
 }
 

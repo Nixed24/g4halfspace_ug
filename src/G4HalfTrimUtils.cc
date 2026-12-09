@@ -41,7 +41,7 @@ G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfSphere(const TopoDS_Face& face)
 {
-    const Handle_Geom_Surface geometry = BRep_Tool::Surface(surface.face);
+    const Handle_Geom_Surface geometry = BRep_Tool::Surface(face);
     const Handle_Geom_SphericalSurface sphere = Handle_Geom_SphericalSurface::DownCast(geometry);
 
     if (sphere.IsNull())

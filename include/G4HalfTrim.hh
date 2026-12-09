@@ -33,7 +33,6 @@ public:
 
     EInside Inside(const G4ThreeVector& p) const override;
 
-    G4double ImplicitFunction
 };
 
 #endif
