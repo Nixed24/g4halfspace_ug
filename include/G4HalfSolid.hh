@@ -29,15 +29,9 @@ public:
 
     virtual G4double ImplicitFunction(const G4ThreeVector&) const = 0;
 
-    // Provides boolean operations on other half solids.
-    G4double Intersection(const G4ThreeVector&, const G4HalfSolid&) const;
-    G4double Union(const G4ThreeVector&, const G4HalfSolid&) const;
-    G4double Subtraction(const G4ThreeVector&, const G4HalfSolid&) const;
-
     // Populates a vector of RayHit structs with data about where the ray intersected
-    virtual void GetPotentialRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&,
-        const G4bool) const = 0;
-    virtual void GetSolidRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&, G4bool) const;
+    virtual void GetPotentialRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&, const G4bool&) const = 0;
+    virtual void GetSolidRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&, const G4bool&) const;
 
     EInside Inside(const G4ThreeVector&) const override;
 

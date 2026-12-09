@@ -2,22 +2,6 @@
 #include "G4VGraphicsScene.hh"
 #include "G4Polyhedron.hh"
 
-G4double G4HalfSolid::Intersection(const G4ThreeVector& p, const G4HalfSolid& solid) const
-{
-    return std::max(this->ImplicitFunction(p), solid.ImplicitFunction(p));
-}
-
-
-G4double G4HalfSolid::Union(const G4ThreeVector& p, const G4HalfSolid& solid) const
-{
-    return std::min(this->ImplicitFunction(p), solid.ImplicitFunction(p));
-}
-
-
-G4double G4HalfSolid::Subtraction(const G4ThreeVector& p, const G4HalfSolid& solid) const
-{
-    return std::max(this->ImplicitFunction(p), -solid.ImplicitFunction(p));
-}
 
 EInside G4HalfSolid::Inside(const G4ThreeVector& p) const
 {
@@ -29,7 +13,7 @@ EInside G4HalfSolid::Inside(const G4ThreeVector& p) const
 }
 
 void G4HalfSolid::GetSolidRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
-    std::vector<RayHit>& rayHits, G4bool modifyRayHits) const
+    std::vector<RayHit>& rayHits, const G4bool& modifyRayHits) const
 {
     auto isNotOnSurface = [&](const RayHit& hit) -> G4bool
     {
