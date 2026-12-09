@@ -47,10 +47,6 @@ void G4HalfConvexSolid::AddSubtractionSurface(G4HalfSurface *surface)
     subtractionSurfaces_.push_back(surface);
 }
 
-std::vector<G4HalfSurface *> G4HalfConvexSolid::GetIntersectionSurfaces() const
-{
-    return intersectionSurfaces_;
-}
 
 G4double G4HalfConvexSolid::ImplicitFunction(const G4ThreeVector &p) const
 {
@@ -108,7 +104,7 @@ std::vector<G4ThreeVector> G4HalfConvexSolid::RayIntersection(const G4ThreeVecto
 }
 
 G4double G4HalfConvexSolid::ClosestDistanceAndSurface(const std::vector<G4HalfSurface*>& surfaces,
-                                              const G4ThreeVector& p, const G4int& sign, G4HalfSurface*& surface)
+                                              const G4ThreeVector& p, const G4int& sign, G4HalfSurface** surface)
 {
     G4double distance = -kInfinity;
 
@@ -118,7 +114,8 @@ G4double G4HalfConvexSolid::ClosestDistanceAndSurface(const std::vector<G4HalfSu
         if (sign*candidateDistance > distance)
         {
             distance = candidateDistance;
-            surface = s;
+            if (surface)
+                *surface = s;
         }
     }
 
@@ -128,10 +125,8 @@ G4double G4HalfConvexSolid::ClosestDistanceAndSurface(const std::vector<G4HalfSu
 
 G4double G4HalfConvexSolid::SignedDistance(const G4ThreeVector &p) const
 {
-    G4HalfSurface* throwAway;
-
-    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, throwAway);
-    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, throwAway);
+    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1);
+    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1);
 
     if (subtractionSurfaces_.empty())
         return intersectionDistance;
@@ -201,8 +196,8 @@ G4ThreeVector G4HalfConvexSolid::SurfaceNormal(const G4ThreeVector& p) const
     G4HalfSurface* intersectionSurface;
     G4HalfSurface* subtractionSurface;
 
-    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, intersectionSurface);
-    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, subtractionSurface);
+    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, &intersectionSurface);
+    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, &subtractionSurface);
 
     if (subtractionSurfaces_.empty())
         return intersectionSurface->SurfaceNormal(p);
