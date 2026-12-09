@@ -1,38 +1,37 @@
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include <algorithm>
 
 #include "G4HalfPlane.hh"
 #include "G4VGraphicsScene.hh"
 #include "G4VoxelLimits.hh"
 
-const G4ThreeVector ORIGIN = {0,0,0};
 
-G4HalfIntersectionSolid::G4HalfIntersectionSolid(const G4String& name) : G4HalfSolid(name)
-{
-}
+G4HalfConvexSolid::G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
+                                                 const std::vector<G4HalfSurface*>& subtractionSurfaces)
+                                                     :  intersectionSurfaces_(intersectionSurfaces),
+                                                        subtractionSurfaces_(subtractionSurfaces),
+                                                        cachedMesh_(nullptr)
+{}
 
-G4HalfIntersectionSolid::G4HalfIntersectionSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
-                                                 const std::vector<G4HalfSurface*>& subtractionSurfaces,
-                                                 const G4String& name)
-                                                     :  G4HalfSolid(name),
-                                                        intersectionSurfaces_(intersectionSurfaces),
-                                                        subtractionSurfaces_(subtractionSurfaces)
-{
-}
+G4HalfConvexSolid::G4HalfConvexSolid(const std::vector<G4HalfSurface *> &intersectionSurfaces)
+                                                      : intersectionSurfaces_(intersectionSurfaces),
+                                                        subtractionSurfaces_({}),
+                                                        cachedMesh_(nullptr)
+{}
 
-G4HalfIntersectionSolid::~G4HalfIntersectionSolid()
+G4HalfConvexSolid::~G4HalfConvexSolid()
 {
     for (const auto s : intersectionSurfaces_)
-        if (s) delete s;
+        delete s;
 
 
     for (const auto s : subtractionSurfaces_)
-        if (s) delete s;
+        delete s;
 
     delete cachedMesh_;
 }
 
-void G4HalfIntersectionSolid::AddIntersectionSurface(G4HalfSurface *surface)
+void G4HalfConvexSolid::AddIntersectionSurface(G4HalfSurface *surface)
 {
     delete cachedMesh_;
     cachedMesh_ = nullptr;
@@ -40,7 +39,7 @@ void G4HalfIntersectionSolid::AddIntersectionSurface(G4HalfSurface *surface)
     intersectionSurfaces_.push_back(surface);
 }
 
-void G4HalfIntersectionSolid::AddSubtractionSurface(G4HalfSurface *surface)
+void G4HalfConvexSolid::AddSubtractionSurface(G4HalfSurface *surface)
 {
     delete cachedMesh_;
     cachedMesh_ = nullptr;
@@ -48,12 +47,12 @@ void G4HalfIntersectionSolid::AddSubtractionSurface(G4HalfSurface *surface)
     subtractionSurfaces_.push_back(surface);
 }
 
-std::vector<G4HalfSurface *> G4HalfIntersectionSolid::GetIntersectionSurfaces() const
+std::vector<G4HalfSurface *> G4HalfConvexSolid::GetIntersectionSurfaces() const
 {
     return intersectionSurfaces_;
 }
 
-G4double G4HalfIntersectionSolid::ImplicitFunction(const G4ThreeVector &p) const
+G4double G4HalfConvexSolid::ImplicitFunction(const G4ThreeVector &p) const
 {
     G4double intersectionImplicitFunction = -kInfinity;
     G4double subtractionImplicitFunction = -kInfinity;
@@ -73,91 +72,77 @@ G4double G4HalfIntersectionSolid::ImplicitFunction(const G4ThreeVector &p) const
     return std::max(intersectionImplicitFunction, -subtractionImplicitFunction);
 }
 
-void G4HalfIntersectionSolid::GetHits(const std::vector<G4HalfSurface*>& surfaces,
-    const G4bool& subtraction, const G4ThreeVector &p, const G4ThreeVector &v,
-    const G4bool& keepOnlySolidHits, std::vector<RayHit>& hits) const
+void G4HalfConvexSolid::GetHits(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector &p, const G4ThreeVector &v, std::vector<G4ThreeVector>& hits) const
 {
     for (const auto &s : surfaces)
     {
         for (const G4ThreeVector& intersection : s->RayIntersection(p, v))
         {
-            if (keepOnlySolidHits && this->Inside(intersection) != kSurface) continue;
+            if (this->Inside(intersection) != kSurface) continue;
             const G4double distance = (intersection - p).dot(v);
-            if (distance < -kCarTolerance) continue; // Keep only forward-ray intersectionsinside
+            if (distance < -1e-9) continue;
 
-            RayHit hit;
-            hit.intersection = intersection;
-            hit.distance = std::max(0.0, distance);
-            hit.targetSurface = s;
-            hit.isSubtraction = subtraction;
-
-            hits.push_back(hit);
+            hits.push_back(intersection);
         }
     }
 }
 
-void G4HalfIntersectionSolid::GetPotentialRayIntersections(const G4ThreeVector& p, const G4ThreeVector& v,
-                                                           std::vector<RayHit>& hits, const G4bool keepOnlySolidHits) const
+std::vector<G4ThreeVector> G4HalfConvexSolid::RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const
 {
     if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude directional vector.");
 
     const G4ThreeVector vUnit = v.unit();
 
-    GetHits(intersectionSurfaces_, false, p, vUnit, keepOnlySolidHits, hits);
-    GetHits(subtractionSurfaces_, true, p, vUnit, keepOnlySolidHits, hits);
+    std::vector<G4ThreeVector> rayIntersections;
 
-    std::sort(hits.begin(), hits.end(),
-        [](const RayHit& a, const RayHit& b)
+    GetHits(intersectionSurfaces_, p, vUnit, rayIntersections);
+    GetHits(subtractionSurfaces_, p, vUnit, rayIntersections);
+
+    std::sort(rayIntersections.begin(), rayIntersections.end(),
+        [&p](const G4ThreeVector& a, const G4ThreeVector& b)
         {
-            return a.distance < b.distance;
+            return (p - a).mag() < (p - b).mag();
         });
+
+    return rayIntersections;
 }
 
-G4double G4HalfIntersectionSolid::SetDistance(const std::vector<G4HalfSurface*>& surfaces,
-    const G4ThreeVector& p, G4HalfSurface*& s, const G4int& sign)
+G4double G4HalfConvexSolid::ClosestDistanceAndSurface(const std::vector<G4HalfSurface*>& surfaces,
+                                              const G4ThreeVector& p, const G4int& sign, G4HalfSurface*& surface)
 {
     G4double distance = -kInfinity;
 
-    for (const auto &surface : surfaces)
+    for (const auto &s : surfaces)
     {
-        G4double candidateDistance = surface->DistanceToSurface(p);
+        const G4double candidateDistance = s->SignedDistance(p);
         if (sign*candidateDistance > distance)
         {
             distance = candidateDistance;
-            s = surface;
+            surface = s;
         }
     }
 
     return distance;
 }
 
-G4double G4HalfIntersectionSolid::SignedDistance(const G4ThreeVector& p, G4ThreeVector *n, const G4bool calcNorm) const
-{
-    G4HalfSurface* intersectionSurface;
-    G4HalfSurface* subtractionSurface;
 
-    const G4double intersectionDistance = SetDistance(intersectionSurfaces_, p, intersectionSurface, +1);
-    const G4double subtractionDistance = SetDistance(subtractionSurfaces_, p, subtractionSurface, -1);
+G4double G4HalfConvexSolid::SignedDistance(const G4ThreeVector &p) const
+{
+    G4HalfSurface* throwAway;
+
+    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, throwAway);
+    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, throwAway);
 
     if (subtractionSurfaces_.empty())
-    {
-        if (calcNorm && n != nullptr)
-            *n = intersectionSurface->SurfaceNormal(p);
         return intersectionDistance;
-    }
 
-    const G4double signedDistance = (intersectionDistance > -subtractionDistance) ? intersectionDistance : subtractionDistance;
+    if (intersectionSurfaces_.empty())
+        return subtractionDistance;
 
-    if (calcNorm &&  n != nullptr)
-    {
-        *n = (intersectionDistance > -subtractionDistance)
-            ? intersectionSurface->SurfaceNormal(p) : -subtractionSurface->SurfaceNormal(p);
-    }
-
-    return signedDistance;
+    return std::max(intersectionDistance, -subtractionDistance);
 }
 
-G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &p) const
+G4ThreeVector G4HalfConvexSolid::ClosestSurfacePoint(const G4ThreeVector &p) const
 {
     std::vector<G4ThreeVector> intersectionPointsOnSurface;
     std::vector<G4ThreeVector> subtractionPointsOnSurface;
@@ -211,30 +196,27 @@ G4ThreeVector G4HalfIntersectionSolid::ClosestSurfacePoint(const G4ThreeVector &
     return subtractionPointsOnSurface[0];
 }
 
-void G4HalfIntersectionSolid::GetOnSurfaceNormal(const G4ThreeVector& p, G4ThreeVector& norm) const
+G4ThreeVector G4HalfConvexSolid::SurfaceNormal(const G4ThreeVector& p) const
 {
-    const G4bool onSolid = this->Inside(p) == kSurface;
-    if (not onSolid)
-        throw std::logic_error("G4HalfIntersectionSolid::GetOnSurfaceNormal: Point passed in is not on the surface.");
+    G4HalfSurface* intersectionSurface;
+    G4HalfSurface* subtractionSurface;
 
-    for (const auto &s : intersectionSurfaces_)
-    {
-        if (s->Inside(p) == kSurface)
-        {
-            norm = (onSolid) ? s->SurfaceNormal(p) : s->SurfaceNormal(s->ClosestSurfacePoint(p));
-        }
-    }
-    for (const auto &s : subtractionSurfaces_)
-    {
-        if (s->Inside(p) == kSurface)
-        {
-            norm = (onSolid) ? -s->SurfaceNormal(p) : -s->SurfaceNormal(s->ClosestSurfacePoint(p));
-        }
-    }
+    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, intersectionSurface);
+    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, subtractionSurface);
+
+    if (subtractionSurfaces_.empty())
+        return intersectionSurface->SurfaceNormal(p);
+
+    if (intersectionSurfaces_.empty())
+        return -subtractionSurface->SurfaceNormal(p);
+
+    if (intersectionDistance > -subtractionDistance) return intersectionSurface->SurfaceNormal(p);
+
+    return -subtractionSurface->SurfaceNormal(p);
 }
 
 
-G4HalfIntersectionSolid* G4HalfIntersectionSolid::Transform(const G4AffineTransform& t) const
+G4HalfConvexSolid* G4HalfConvexSolid::CopyTransform(const G4AffineTransform& t) const
 {
     std::vector<G4HalfSurface*> transformedIntersectionSurfaces;
     std::vector<G4HalfSurface*> transformedSubtractionSurfaces;
@@ -252,23 +234,24 @@ G4HalfIntersectionSolid* G4HalfIntersectionSolid::Transform(const G4AffineTransf
         transformedSubtractionSurfaces.push_back(s->CopyTransform(t));
     }
 
-    return new G4HalfIntersectionSolid(transformedIntersectionSurfaces, transformedSubtractionSurfaces, this->GetName());
+    return new G4HalfConvexSolid(transformedIntersectionSurfaces, transformedSubtractionSurfaces);
 }
 
-
-G4GeometryType G4HalfIntersectionSolid::GetEntityType() const
+void G4HalfConvexSolid::Transform(const G4AffineTransform &t)
 {
-    return "G4HalfIntersectionSolid";
+    for (auto &s : intersectionSurfaces_)
+    {
+        s->Transform(t);
+    }
+    for (auto &s : subtractionSurfaces_)
+    {
+        s->Transform(t);
+    }
 }
 
-G4bool G4HalfIntersectionSolid::CalculateExtent(const EAxis pAxis, const G4VoxelLimits& pVoxelLimit, const G4AffineTransform& pTransform, G4double& pMin, G4double& pMax) const
+std::ostream& G4HalfConvexSolid::StreamInfo(std::ostream& os) const
 {
-    return false;
-}
-
-std::ostream& G4HalfIntersectionSolid::StreamInfo(std::ostream& os) const
-{
-    os << "--- Half Intersection Solid: " << GetName() << " ---" << std::endl;
+    os << "--- Half Intersection Solid: ---" << std::endl;
     os << "Surface Intersections: " << std::endl;
     for (const auto &s : intersectionSurfaces_)
     {
@@ -282,9 +265,9 @@ std::ostream& G4HalfIntersectionSolid::StreamInfo(std::ostream& os) const
     return os;
 }
 
-G4SurfaceMeshCGAL* G4HalfIntersectionSolid::GetSurfaceMesh() {
+G4SurfaceMeshCGAL* G4HalfConvexSolid::GetSurfaceMesh() {
 
-    G4cout << "G4HalfIntersectionSolid::GetSurfaceMesh" << G4endl;
+    G4cout << "G4HalfConvexSolid::GetSurfaceMesh" << G4endl;
     G4bool first = true;
     auto intersectionMesh = new G4SurfaceMeshCGAL();
     auto subtractionMesh = new G4SurfaceMeshCGAL();
@@ -299,7 +282,7 @@ G4SurfaceMeshCGAL* G4HalfIntersectionSolid::GetSurfaceMesh() {
         }
         auto intersectionMesh2 = s->GetSurfaceMesh();
         intersectionMesh = intersectionMesh->Intersection(intersectionMesh2, valid);
-        //G4cout << "G4HalfIntersectionSolid::GetSurfaceMesh post-intersection facets = " << sm1->NumberOfFaces() << G4endl;
+        //G4cout << "G4HalfConvexSolid::GetSurfaceMesh post-intersection facets = " << sm1->NumberOfFaces() << G4endl;
         //G4cout << "valid variable output : " << valid << G4endl;
     }
     first = true;
@@ -312,7 +295,7 @@ G4SurfaceMeshCGAL* G4HalfIntersectionSolid::GetSurfaceMesh() {
         }
         auto subtractionMesh2 = s->GetSurfaceMesh();
         subtractionMesh = subtractionMesh->Intersection(subtractionMesh2, valid);
-        G4cout << "G4HalfIntersectionSolid::GetSurfaceMesh post-subtraction facets = " << subtractionMesh->NumberOfFaces() << G4endl;
+        G4cout << "G4HalfConvexSolid::GetSurfaceMesh post-subtraction facets = " << subtractionMesh->NumberOfFaces() << G4endl;
         G4cout << "valid variable output : " << valid << G4endl;
     }
 
