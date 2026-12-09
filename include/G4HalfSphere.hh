@@ -20,10 +20,10 @@ public:
 
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const override;
 
-    G4double DistanceToSurface(const G4ThreeVector &p) const override;
+    G4double SignedDistance(const G4ThreeVector &p) const override;
     G4double DistanceToSurface(const G4ThreeVector &p, const G4ThreeVector &v) const override;
 
-    void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const override;
+    void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const;
 
     G4ThreeVector SurfaceNormal(const G4ThreeVector &p) const override;
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;

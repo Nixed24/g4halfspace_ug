@@ -4,60 +4,48 @@
 #include "G4VSolid.hh"
 #include "G4HalfSurface.hh"
 #include "G4SurfaceMeshCGAL.hh"
+#include "G4HalfConvexSolid.hh"
 
-class G4HalfSolid : public G4VSolid
+class G4HalfSolid : public G4VSolid, G4HalfSurface
 {
+    std::vector<G4HalfConvexSolid*> convexSolids_;
+
 protected:
-    struct RayHit
-    {
-        const G4HalfSurface* targetSurface;
-        G4bool isSubtraction;
-        G4ThreeVector intersection;
-        G4double distance;
-    };
-
-    virtual void GetOnSurfaceNormal(const G4ThreeVector&, G4ThreeVector&) const = 0;
-
     mutable G4SurfaceMeshCGAL* cachedMesh_{nullptr};
 
 public:
-    G4HalfSolid(const G4String& name) : G4VSolid(name) {}
-    ~G4HalfSolid() override {delete cachedMesh_;}
+    G4HalfSolid();
+    G4HalfSolid(const std::vector<G4HalfConvexSolid*>& convexSolids, const G4String& name);
+    ~G4HalfSolid() override;
 
-    virtual G4double ImplicitFunction(const G4ThreeVector&) const = 0;
+    void AddConvexSolid(G4HalfConvexSolid* convexSolid);
 
-    // Provides boolean operations on other half solids.
-    G4double Intersection(const G4ThreeVector&, const G4HalfSolid&) const;
-    G4double Union(const G4ThreeVector&, const G4HalfSolid&) const;
-    G4double Subtraction(const G4ThreeVector&, const G4HalfSolid&) const;
+    G4double ImplicitFunction(const G4ThreeVector&) const override;
+    G4double SignedDistance(const G4ThreeVector &p) const override;
 
-    // Populates a vector of RayHit structs with data about where the ray intersected
-    virtual void GetPotentialRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&,
-        const G4bool) const = 0;
-    virtual void GetSolidRayIntersections(const G4ThreeVector&, const G4ThreeVector&, std::vector<RayHit>&, G4bool) const;
+    EInside Inside(const G4ThreeVector &p) const override {return G4HalfSurface::Inside(p);}
 
-    EInside Inside(const G4ThreeVector&) const override;
-
-    virtual G4double SignedDistance(const G4ThreeVector&, G4ThreeVector*, const G4bool) const = 0;
+    std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector &v) const override;
 
     G4double DistanceToIn(const G4ThreeVector &p) const override;
     G4double DistanceToOut(const G4ThreeVector &p) const override;
 
-    // Calculates shortest distance from a point, passes normal by reference
-    virtual G4double DistanceToIn(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const;
-    virtual G4double DistanceToOut(const G4ThreeVector& p, const G4bool calcNorm, G4ThreeVector* n) const;
-
-    // Can be implemented in the base class if the derived classes have a defined GetRayIntersection
     G4double DistanceToIn(const G4ThreeVector&, const G4ThreeVector&) const override;
     G4double DistanceToOut(const G4ThreeVector&, const G4ThreeVector&, const G4bool, G4bool*, G4ThreeVector*) const override;
 
+    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
     G4ThreeVector SurfaceNormal(const G4ThreeVector& p) const override;
 
-    virtual G4HalfSolid* Transform(const G4AffineTransform& t) const = 0;
+    G4HalfSolid* CopyTransform(const G4AffineTransform& t) const override;
+    void Transform(const G4AffineTransform &t) override;
 
-    virtual G4SurfaceMeshCGAL* GetSurfaceMesh() = 0;
+    G4SurfaceMeshCGAL* GetSurfaceMesh() override;
 
+    G4bool CalculateExtent(const EAxis pAxis, const G4VoxelLimits &pVoxelLimit, const G4AffineTransform &pTransform,
+        G4double &pMin, G4double &pMax) const override {return false;}
     void DescribeYourselfTo(G4VGraphicsScene &scene) const override;
+    std::ostream& StreamInfo(std::ostream& os) const override;
+    G4GeometryType GetEntityType() const override;
 };
 
 #endif //GEANT4_G4HALFSOLID_HH

@@ -135,17 +135,10 @@ G4double G4HalfHyperbolicParaboloid::DistanceToSurface(
     return (p - intersections[0]).mag();
 }
 
-G4double G4HalfHyperbolicParaboloid::DistanceToSurface(const G4ThreeVector& p) const
+G4double G4HalfHyperbolicParaboloid::SignedDistance(const G4ThreeVector& p) const
 {
     const G4double sign = Inside(p) == kInside ? -1 : 1;
     return sign*(p - ClosestSurfacePoint(p)).mag();
-}
-
-void G4HalfHyperbolicParaboloid::GetExtent(
-    G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const
-{
-    maxBounds = boundLimit;
-    minBounds = -boundLimit;
 }
 
 G4ThreeVector G4HalfHyperbolicParaboloid::SurfaceNormal(const G4ThreeVector& p) const

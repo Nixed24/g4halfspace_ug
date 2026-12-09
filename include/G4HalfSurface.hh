@@ -15,14 +15,14 @@ public:
     G4HalfSurface()= default;
     virtual ~G4HalfSurface() = default;
 
-    EInside Inside(const G4ThreeVector& p) const;
+    virtual EInside Inside(const G4ThreeVector& p) const;
 
     virtual G4double ImplicitFunction(const G4ThreeVector& p) const = 0;
 
     virtual std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const = 0;
 
-    virtual G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const = 0;
-    virtual G4double DistanceToSurface(const G4ThreeVector&p) const = 0;
+    virtual G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const;
+    virtual G4double SignedDistance(const G4ThreeVector&p) const = 0;
 
     // This will involve taking a gradient of the implicit function and evaluating it at p
     virtual G4ThreeVector ClosestSurfacePoint(const G4ThreeVector& p) const = 0;
@@ -30,9 +30,6 @@ public:
 
     virtual G4HalfSurface* CopyTransform(const G4AffineTransform& t) const = 0;
     virtual void Transform(const G4AffineTransform& t) = 0; // Returns copy
-
-    virtual void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const = 0;
-
 
     virtual std::ostream& StreamInfo(std::ostream&) const;
     virtual G4SurfaceMeshCGAL* GetSurfaceMesh() = 0;

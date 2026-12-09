@@ -57,11 +57,10 @@ class G4HalfQuadric : public G4HalfSurface {
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector& v) const override;
 
     G4double DistanceToSurface(const G4ThreeVector& p, const G4ThreeVector& v) const override;
-    G4double DistanceToSurface(const G4ThreeVector&p) const override;
+    G4double SignedDistance(const G4ThreeVector&p) const override;
 
     G4RotationMatrix GetRotationMatrix(G4ThreeVector &QEigenvalues) const;
     QuadricType IdentifyQuadricType() const;
-    void GetExtent(G4ThreeVector& maxBounds, G4ThreeVector& minBounds, const G4ThreeVector& boundLimit) const override;
 
     // This will involve taking a gradient of the implicit function and evaluating it at p
     G4ThreeVector SurfaceNormal(const G4ThreeVector& p) const override;

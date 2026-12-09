@@ -7,17 +7,15 @@
 #include "G4PVPlacement.hh"
 #include "G4SystemOfUnits.hh"
 
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "G4HalfQuadric.hh"
-#include "G4HalfUnionSolid.hh"
+#include "G4HalfSolid.hh"
 #include "G4HalfPlane.hh"
-#include "G4HalfEllipsoid.hh"
 #include "G4HalfHyperbolicParaboloid.hh"
-#include "G4HalfSphere.hh"
 #include "G4RotationMatrix.hh"
 
 
-G4HalfIntersectionSolid* makeCube(G4double halfLength)
+G4HalfConvexSolid* makeCube(G4double halfLength)
 {
     const std::vector<G4HalfSurface*> cubeList({
         new G4HalfPlane(G4ThreeVector(1,0,0), halfLength),
@@ -28,7 +26,7 @@ G4HalfIntersectionSolid* makeCube(G4double halfLength)
         new G4HalfPlane (G4ThreeVector(0,0,-1), halfLength)
     });
 
-    return new G4HalfIntersectionSolid(cubeList, {}, "Cube");
+    return new G4HalfConvexSolid(cubeList);
 }
 
 std::vector<G4HalfSurface*> makeCubeList(G4double halfLength)
@@ -45,10 +43,10 @@ std::vector<G4HalfSurface*> makeCubeList(G4double halfLength)
     return cubeList;
 }
 
-G4HalfIntersectionSolid* makeQuadric(G4double R)
+G4HalfConvexSolid* makeQuadric(G4double R)
 {
     std::vector<G4HalfSurface*> quadList({new G4HalfQuadric(R)});
-    return new G4HalfIntersectionSolid(quadList, {}, "Quadric");
+    return new G4HalfConvexSolid(quadList, {});
 }
 
 DetectorConstruction::DetectorConstruction() {}
@@ -94,13 +92,16 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
 
     G4ThreeVector shapePosition({0,0,0});
 
+    G4HalfConvexSolid* convexCube = makeCube(0.5*m);
+    auto cube = new G4HalfSolid({convexCube}, "cube");
+
 #if 0
     // List of planes making up a cube, to test subtraction
     //std::vector<G4HalfSurface*> cube = makeCubeList(0.5 * m);
 
 
-    G4HalfIntersectionSolid* translatedCube = makeCube(0.5 * m);
-    G4HalfIntersectionSolid* quadric = makeQuadric(1000000);
+    G4HalfConvexSolid* translatedCube = makeCube(0.5 * m);
+    G4HalfConvexSolid* quadric = makeQuadric(1000000);
 
     const G4AffineTransform translation(G4ThreeVector(-0.5 * m, -0.5 * m, -0.5 * m));
     const auto translatedCube2 = translatedCube->Transform(translation);
@@ -112,7 +113,6 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
         cube,
         translatedCube
     });
-#endif
     const G4double halfLength = 1*m;
     G4RotationMatrix rotat;
     rotat.rotateX(-90*deg);
@@ -122,7 +122,7 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
         G4HalfHyperbolicParaboloid(2.0*m, 2.0*m, -1.0*m)
             .CopyTransform(topTransform);
 
-    auto* curvedCube = new G4HalfIntersectionSolid(
+    auto* curvedCube = new G4HalfConvexSolid(
     {
         new G4HalfPlane({ 1, 0, 0}, halfLength),
         new G4HalfPlane({-1, 0, 0}, halfLength),
@@ -135,7 +135,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
     {},
     "CubeWithHyperbolicParaboloidFace");
 
-    auto* logicShape = new G4LogicalVolume(curvedCube,
+#endif
+    auto* logicShape = new G4LogicalVolume(cube,
                                             shape2_mat,
                                             "Shape");
     new G4PVPlacement(nullptr,  // no rotation
