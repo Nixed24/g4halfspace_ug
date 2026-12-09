@@ -68,6 +68,28 @@ G4double G4HalfConvexSolid::ImplicitFunction(const G4ThreeVector &p) const
     return std::max(intersectionImplicitFunction, -subtractionImplicitFunction);
 }
 
+G4double G4HalfConvexSolid::SignedDistance(const G4ThreeVector &p) const
+{
+    G4double intersectionDistance = -kInfinity;
+    G4double subtractionDistance = -kInfinity;
+
+    for (const auto &intersectionSurface : intersectionSurfaces_)
+    {
+        intersectionDistance = std::max(intersectionDistance, intersectionSurface->SignedDistance(p));
+    }
+
+    if (subtractionSurfaces_.empty()) return intersectionDistance;
+
+    for (const auto &subtractionSurface : subtractionSurfaces_)
+    {
+        subtractionDistance = std::max(subtractionDistance, subtractionSurface->SignedDistance(p));
+    }
+
+    if (intersectionSurfaces_.empty()) return subtractionDistance;
+
+    return std::max(intersectionDistance, -subtractionDistance);
+}
+
 void G4HalfConvexSolid::GetHits(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector &p, const G4ThreeVector &v, std::vector<G4ThreeVector>& hits) const
 {
     for (const auto &s : surfaces)
@@ -101,40 +123,6 @@ std::vector<G4ThreeVector> G4HalfConvexSolid::RayIntersection(const G4ThreeVecto
         });
 
     return rayIntersections;
-}
-
-G4double G4HalfConvexSolid::ClosestDistanceAndSurface(const std::vector<G4HalfSurface*>& surfaces,
-                                              const G4ThreeVector& p, const G4int& sign, G4HalfSurface** surface)
-{
-    G4double distance = -kInfinity;
-
-    for (const auto &s : surfaces)
-    {
-        const G4double candidateDistance = s->SignedDistance(p);
-        if (sign*candidateDistance > distance)
-        {
-            distance = candidateDistance;
-            if (surface)
-                *surface = s;
-        }
-    }
-
-    return distance;
-}
-
-
-G4double G4HalfConvexSolid::SignedDistance(const G4ThreeVector &p) const
-{
-    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1);
-    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1);
-
-    if (subtractionSurfaces_.empty())
-        return intersectionDistance;
-
-    if (intersectionSurfaces_.empty())
-        return subtractionDistance;
-
-    return std::max(intersectionDistance, -subtractionDistance);
 }
 
 G4ThreeVector G4HalfConvexSolid::ClosestSurfacePoint(const G4ThreeVector &p) const
@@ -193,21 +181,21 @@ G4ThreeVector G4HalfConvexSolid::ClosestSurfacePoint(const G4ThreeVector &p) con
 
 G4ThreeVector G4HalfConvexSolid::SurfaceNormal(const G4ThreeVector& p) const
 {
-    G4HalfSurface* intersectionSurface;
-    G4HalfSurface* subtractionSurface;
+    const G4ThreeVector closestPoint = ClosestSurfacePoint(p);
 
-    const G4double intersectionDistance = ClosestDistanceAndSurface(intersectionSurfaces_, p, +1, &intersectionSurface);
-    const G4double subtractionDistance = ClosestDistanceAndSurface(subtractionSurfaces_, p, -1, &subtractionSurface);
+    for (const auto& intersectionSurface : intersectionSurfaces_)
+    {
+        if (intersectionSurface->Inside(closestPoint) == kSurface)
+            return intersectionSurface->SurfaceNormal(p);
+    }
 
-    if (subtractionSurfaces_.empty())
-        return intersectionSurface->SurfaceNormal(p);
+    for (const auto& subtractionSurface : subtractionSurfaces_)
+    {
+        if (subtractionSurface->Inside(closestPoint) == kSurface)
+            return -subtractionSurface->SurfaceNormal(p);
+    }
 
-    if (intersectionSurfaces_.empty())
-        return -subtractionSurface->SurfaceNormal(p);
-
-    if (intersectionDistance > -subtractionDistance) return intersectionSurface->SurfaceNormal(p);
-
-    return -subtractionSurface->SurfaceNormal(p);
+    throw std::logic_error("Could not determine normal");
 }
 
 

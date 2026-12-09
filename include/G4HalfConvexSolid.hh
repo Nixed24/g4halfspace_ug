@@ -14,8 +14,6 @@ class G4HalfConvexSolid : public G4HalfSurface
     G4SurfaceMeshCGAL* cachedMesh_;
 
 protected:
-    static G4double ClosestDistanceAndSurface(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector& p,
-        const G4int& sign, G4HalfSurface** surface=nullptr);
     void GetHits(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector &p, const G4ThreeVector &v, std::vector<G4ThreeVector>& hits) const;
 
 public:
@@ -28,14 +26,12 @@ public:
     void AddIntersectionSurface(G4HalfSurface* surface);
     void AddSubtractionSurface(G4HalfSurface* surface);
 
-    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
-
     G4double ImplicitFunction(const G4ThreeVector &p) const override;
     G4double SignedDistance(const G4ThreeVector &p) const override;
 
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const override;
 
-
+    G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
     G4ThreeVector SurfaceNormal(const G4ThreeVector &p) const override;
 
     G4HalfConvexSolid* CopyTransform(const G4AffineTransform& t) const override;
