@@ -10,6 +10,8 @@
 class G4CADSurfaceJunction // this could probably be its own class and not a struct
 {
     public:
+        G4CADSurfaceJunction() = default;
+        G4CADSurfaceJunction(const G4CADSurfaceJunction& other) = default;
         // these can all be made pointers at refactor
         TopoDS_Shape head_edge;
         TopoDS_Shape companion_edge; // companion edge to form a splitting surface with: we assume such an edge will not be parallel

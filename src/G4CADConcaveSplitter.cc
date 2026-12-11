@@ -8,6 +8,7 @@
 #include <BRepAlgoAPI_Splitter.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <gp_Pln.hxx>
+#include "G4CADTopology.hh"
 #include "G4CADConcaveSplitter.hh"
 #include "G4CADPlaneResolver.hh"
 #include "G4HalfPlane.hh"
@@ -126,7 +127,7 @@ static G4bool IsConcave(const G4CADSurfaceJunction& junction)
 }
 #endif
 
-static G4bool IsConcave(const std::vector<G4CADSurfaceJunction> & junctions, G4CADSurfaceJunction& offending_junction)
+G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> & junctions, G4CADSurfaceJunction& offending_junction)
 // we use the supporting hyperplane theorem to check for concavity
 {
     std::vector<G4ThreeVector> norms;
@@ -136,7 +137,7 @@ static G4bool IsConcave(const std::vector<G4CADSurfaceJunction> & junctions, G4C
         {
             std::cout << "Warning: G4CADConcaveSplitter::IsConcave: weird number of faces (" << junction.adjacent_faces.size() << ") in junction" << std::endl;
         }
-        G4double counter = 0;
+        //G4double counter = 0;
         for (auto& face : junction.adjacent_faces)
         // make all faces point to the outside
         {
@@ -177,13 +178,18 @@ static G4bool IsConcave(const std::vector<G4CADSurfaceJunction> & junctions, G4C
     return false;
 }
 
-static TopoDS_Shape SplitSolidAtJunct(const TopoDS_Shape& solid_shape, const std::vector<G4CADSurfaceJunction>& allJunctions, const G4CADSurfaceJunction& junction, G4bool& valid)
+TopoDS_Shape G4CADConcaveSplitter::SplitSolidAtJunct(const TopoDS_Shape& solid_shape, std::vector<G4CADSurfaceJunction>& allJunctions, const G4CADSurfaceJunction& junction, G4bool& valid)
 {
 
     // copilot generated this
     // get cross product of edge vectors to get normal
-    BRepBuilderAPI_MakeFace makeFace(gp_Pln(gp_Pnt(junction.vertex_points[0][0], junction.vertex_points[0][1], junction.vertex_points[0][2]),
-                                        gp_Dir(0.0, 0.0, 1.0)));
+    G4CADSurfaceJunction& off_junct = *_GetEFCOfEdge(allJunctions, junction.companion_edge);
+    G4ThreeVector off_junct_vector = off_junct.vertex_points[0] - off_junct.vertex_points[1];
+    G4ThreeVector main_junct_vector = junction.vertex_points[0] - junction.vertex_points[1];
+    G4ThreeVector plane_normal = main_junct_vector.cross(off_junct_vector);
+    BRepBuilderAPI_MakeFace makeFace(gp_Pln(
+        gp_Pnt(junction.vertex_points[0][0], junction.vertex_points[0][1], junction.vertex_points[0][2])
+        ,gp_Dir(plane_normal[0], plane_normal[1], plane_normal[2])));
     if (!makeFace.IsDone())
     {
         valid = false;
@@ -213,7 +219,17 @@ static TopoDS_Shape SplitSolidAtJunct(const TopoDS_Shape& solid_shape, const std
     }
 
     const TopoDS_Shape result = splitter.Shape();
-    // Use result...
     valid = true;
     return result;
+}
+
+NCollection_List<TopoDS_Shape> G4CADConcaveSplitter::DecomposeSolid(const TopoDS_Shape& solid_shape, G4double recursions)
+{
+    if (solid_shape.ShapeType() != TopAbs_SOLID)
+    {
+        G4cout << "DecomposeSolid received non-solid shape, type (" << solid_shape.ShapeType() << ")" << G4endl;
+        return NCollection_List({solid_shape});
+    }
+    G4CADTopology(solid_shape).Traverse(_TraverseVisitor(),1);
+    return {};
 }
