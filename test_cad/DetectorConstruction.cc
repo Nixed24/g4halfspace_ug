@@ -25,6 +25,10 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   G4CADTopology(cadShape).Traverse(
       [&topologyNodeCount](const TopoDS_Shape& shape, std::size_t) {
           shape.DumpJson(G4cout);
+          if (shape.ShapeType() == TopAbs_WIRE)
+          {
+              G4cout << G4endl << "wire orientation: " << shape.Orientation() << G4endl;
+          }
           G4cout << G4endl << G4endl;
         ++topologyNodeCount;
       },

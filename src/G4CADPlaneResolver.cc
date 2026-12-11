@@ -59,6 +59,7 @@ G4HalfPlane G4CADPlaneResolver::GetPlane(const TopoDS_Shape& face_shape, G4Three
 struct G4CADPlaneResolver::G4CADPlaneDeck
 {
     std::vector<std::pair<G4HalfPlane, G4ThreeVector>> planes_and_points;
+    std::vector<G4ThreeVector> vertex_points;
     void AddPlane(const G4HalfPlane & plane, const G4ThreeVector& p_0)
     {
         planes_and_points.push_back(std::make_pair(plane, p_0));
