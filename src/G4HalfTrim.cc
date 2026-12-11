@@ -72,8 +72,10 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 
     if (name == "Geom_Plane")
         uvFace = Handle(Geom_Plane)::DownCast(surface);
-
+#if 0
     G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, p);
+#endif
+    G4TwoVector projection{0,0};
     G4double pu = projection.x();
     G4double pv = projection.y();
 
