@@ -70,7 +70,7 @@ G4double G4HalfSolid::DistanceToIn(const G4ThreeVector& p, const G4ThreeVector& 
 
     if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude unit vector.");
 
-    G4ThreeVector vUnit = v.unit();
+    const G4ThreeVector vUnit = v.unit();
 
     const std::vector<G4ThreeVector> hits = RayIntersection(p, vUnit);
 
@@ -97,7 +97,7 @@ G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4ThreeVector&
 
     if (this->Inside(p) == kOutside) return 0;
 
-    G4ThreeVector vUnit = v.unit();
+    const G4ThreeVector vUnit = v.unit();
 
     const std::vector<G4ThreeVector> hits = RayIntersection(p, vUnit);
 

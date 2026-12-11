@@ -10,8 +10,8 @@
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
 {
-    const Handle_Geom_Surface geometry = BRep_Tool::Surface(face);
-    const auto plane = Handle_Geom_Plane::DownCast(geometry);
+    const Handle(Geom_Surface) geometry = BRep_Tool::Surface(face);
+    const auto plane = Handle(Geom_Plane)::DownCast(geometry);
 
     if (plane.IsNull())
         throw std::invalid_argument("Passed in surface not a plane");
@@ -41,8 +41,8 @@ G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfSphere(const TopoDS_Face& face)
 {
-    const Handle_Geom_Surface geometry = BRep_Tool::Surface(face);
-    const Handle_Geom_SphericalSurface sphere = Handle_Geom_SphericalSurface::DownCast(geometry);
+    const Handle(Geom_Surface) geometry = BRep_Tool::Surface(face);
+    const Handle(Geom_SphericalSurface) sphere = Handle(Geom_SphericalSurface)::DownCast(geometry);
 
     if (sphere.IsNull())
         throw std::invalid_argument("Passed in surface is not a spherical surface.");

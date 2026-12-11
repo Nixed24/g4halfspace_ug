@@ -13,6 +13,8 @@ struct TrimCurve
     Handle_Geom2d_Curve pCurve;
     G4double lowerT;
     G4double upperT;
+    gp_Pnt2d startUV;
+    gp_Pnt2d endUV;
 };
 
 class G4HalfTrim : public G4HalfSurface
@@ -31,8 +33,11 @@ class G4HalfTrim : public G4HalfSurface
 public:
     G4HalfTrim(const TopoDS_Face& face);
 
+    G4bool WithinTrim(const G4ThreeVector &p) const;
+
     EInside Inside(const G4ThreeVector& p) const override;
 
+    G4double ImplicitFunction(const G4ThreeVector &p) const override;
 };
 
 #endif
