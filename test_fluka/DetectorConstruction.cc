@@ -7,13 +7,12 @@
 #include "G4PVPlacement.hh"
 #include "G4SystemOfUnits.hh"
 
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "G4HalfQuadric.hh"
-#include "G4HalfUnionSolid.hh"
+#include "G4HalfSolid.hh"
 #include "G4HalfPlane.hh"
 
-
-G4HalfIntersectionSolid* makeCube(G4double halfLength)
+G4HalfConvexSolid* makeCube(G4double halfLength)
 {
     const std::vector<G4HalfSurface*> cubeList({
         new G4HalfPlane(G4ThreeVector(1,0,0), halfLength),
@@ -24,12 +23,13 @@ G4HalfIntersectionSolid* makeCube(G4double halfLength)
         new G4HalfPlane (G4ThreeVector(0,0,-1), halfLength)
     });
 
-    return new G4HalfIntersectionSolid(cubeList, {}, "Cube");
+    return new G4HalfConvexSolid(cubeList, {});
 }
-G4HalfIntersectionSolid* makeQuadric(G4double R)
+
+G4HalfConvexSolid* makeQuadric(G4double R)
 {
     std::vector<G4HalfSurface*> quadList({new G4HalfQuadric(R)});
-    return new G4HalfIntersectionSolid(quadList, {}, "Quadric");
+    return new G4HalfConvexSolid(quadList);
 }
 
 DetectorConstruction::DetectorConstruction(const G4String& flukaFile)
