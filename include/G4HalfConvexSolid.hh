@@ -19,7 +19,7 @@ protected:
 public:
     G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces);
     G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
-                            const std::vector<G4HalfSurface*>& subtractionSurfaces);
+                      const std::vector<G4HalfSurface*>& subtractionSurfaces);
 
     ~G4HalfConvexSolid() override;
 
