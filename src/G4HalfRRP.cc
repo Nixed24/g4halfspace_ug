@@ -1,5 +1,5 @@
 #include "G4HalfRRP.hh"
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "G4HalfSurface.hh"
 #include "G4HalfPlane.hh"
 
