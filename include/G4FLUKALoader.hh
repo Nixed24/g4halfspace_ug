@@ -72,20 +72,12 @@ public:
     "PLA",                // arbitrary plane
 
     // Generic quadric
-    "QUA" };
+    "QUA"
+  };
 
   enum operation {
     inside,
     outside
-  };
-
-  struct Zone {
-      std::vector<std::pair<operation, G4String>> opAndBody;
-  };
-
-  struct Region {
-    std::vector<Zone> zones;
-    std::size_t lineNumber = 0;
   };
 
   struct Card
@@ -96,9 +88,22 @@ public:
     G4String raw;
     std::size_t lineNumber = 0;
 
+    void Parse(std::string &, std::istringstream &, bool free);
     G4double WhatAsDouble(std::size_t index) const;
+    void Print() const;
 
     std::vector<G4String> fTransformStack;
+  };
+
+  struct Body {
+    G4String keyword;
+    G4String name; // TODO get better name
+    std::vector<G4double> params;
+    std::vector<G4String> transform;
+
+    void Parse(std::string &, std::istringstream &,
+               bool free, bool high_precision);
+    void Print() const;
   };
 
   struct Transformation {
@@ -115,6 +120,25 @@ public:
     G4double scale = 1;
 
   };
+
+  struct Zone {
+    std::vector<std::pair<operation, G4String>> opAndBodies;
+
+    void Parse(std::string &, std::istringstream &, bool free);
+    void Print() const;
+  };
+
+  struct Region {
+    G4String name;
+    G4int n;
+
+    std::vector<Zone> zones;
+    std::size_t lineNumber = 0;
+
+    void Parse(std::string &, std::istringstream &, bool free);
+    void Print() const;
+  };
+
 
   struct FileInfo
   {
@@ -159,15 +183,13 @@ public:
   const FileInfo& GetFileInfo() const;
 
 private:
-  void ParseLine(const G4String& line, std::size_t lineNumber);
-  void ParseCard(const G4String& line, std::size_t lineNumber);
-  void ParseRegion(const G4String &line, std::size_t  lineNumber);
   void Construct();
 
   bool isAllowedCard(std::string card) const;
 
   FileInfo fFileInfo;
   std::vector<Card> fCards;
+  std::vector<Body> fBodies;
   std::vector<Region> fRegions;
   std::vector<G4String> fRawLines;
   std::vector<G4String> fTransformStack;

@@ -1,4 +1,5 @@
 #include "G4FLUKALoader.hh"
+#include "G4HalfRRP.hh"
 
 #include <algorithm>
 #include <cctype>
@@ -10,41 +11,98 @@
 #include <string>
 #include <utility>
 
-namespace
-{
-std::string Trim(const std::string& value)
-{
-  const auto first = std::find_if(
-      value.begin(), value.end(),
-      [](unsigned char character) { return !std::isspace(character); });
-  const auto last = std::find_if(
-      value.rbegin(), value.rend(),
-      [](unsigned char character) { return !std::isspace(character); })
-                        .base();
-  return first < last ? std::string(first, last) : std::string();
-}
-
-std::string Field(const std::string& line, std::size_t start, std::size_t width)
-{
-  if (start >= line.size()) {
-    return {};
-  }
-  return Trim(line.substr(start, std::min(width, line.size() - start)));
-}
-
-std::string FirstToken(const std::string& line)
-{
-  const std::size_t start = line.find_first_not_of(" \t");
-  if (start == std::string::npos) {
-    return {};
+namespace {
+  std::string to_upper(std::string s) {
+    for (char& c : s) c = std::toupper(static_cast<unsigned char>(c));
+    return s;
   }
 
-  const std::size_t end = line.find_first_of(", \t", start);
-  return line.substr(start, end == std::string::npos ? std::string::npos
-                                                      : end - start);
-}
-}  // namespace
+  std::vector<std::string> split(const std::string& s, char delim = ',') {
+    std::vector<std::string> parts;
+    std::istringstream iss(s);
+    std::string item;
+    while (std::getline(iss, item, delim)) {
+      if (item.empty()) continue;
+      parts.push_back(item);
+    }
+    return parts;
+  }
 
+  std::string compound(const std::string line, std::istringstream &input) {
+    // compound lines
+    G4String compound = line;
+    G4String nextline;
+
+    while (1) {
+      std::streampos pos = input.tellg(); // get current position
+
+      std::getline(input, nextline);
+
+      if (nextline.empty()) break;
+
+      if (nextline[0] == ' ') { // next line is empty so compound
+        compound += nextline;
+      }
+      else { // next line is not part of region so go back
+        input.seekg(pos);
+        break;
+      }
+    }
+
+    return compound;
+  }
+
+  std::string removeChar(std::string s, char c)
+  {
+    s.erase(std::remove(s.begin(), s.end(), c), s.end());
+    return s;
+  }
+
+  std::string collapseWhitespace(const std::string& in)
+  {
+    std::string out;
+    out.reserve(in.size());
+    bool prevSpace = false;
+
+    for (unsigned char c : in) {
+      if (std::isspace(c)) {
+        if (!prevSpace) out.push_back(' ');
+        prevSpace = true;
+      } else {
+        out.push_back(c);
+        prevSpace = false;
+      }
+    }
+
+    // optional: trim leading/trailing space
+    if (!out.empty() && out.front() == ' ') out.erase(out.begin());
+    if (!out.empty() && out.back()  == ' ') out.pop_back();
+
+    return out;
+  }
+
+  std::string checkRegionFormat(std::string &in) {
+
+    /*
+     * Check for spaces between operator,body pairs e.g. +body1+body2 -> +body1 -body2
+     */
+
+    std::string newRegion = "";
+    for (auto i=0;i<in.size();i++) {
+      if (i>= 1 && in[i] == '-' && in[i-1] != ' ') {
+        newRegion += ' ';
+      }
+      if (i>= 1 && in[i] == '+' && in[i-1] != ' ') {
+        newRegion += ' ';
+      }
+      newRegion += in[i];
+    }
+
+    return newRegion;
+
+  }
+
+}
 void G4FLUKALoader::FileInfo::Print() const
 {
   std::cout << "Lines: " << nLine << std::endl;
@@ -77,22 +135,142 @@ void G4FLUKALoader::FileInfo::Print() const
   std::cout << "QUA: " << nQUA << std::endl;
 }
 
-G4double G4FLUKALoader::Card::WhatAsDouble(std::size_t index) const
+void G4FLUKALoader::Card::Parse(std::string &line, std::istringstream &input, bool free)
 {
-  if (index >= what.size()) {
-    throw std::out_of_range("FLUKA WHAT field index must be less than 6");
+
+  keyword = line.substr(0, 8);
+
+  if (free) {
+    // try splitting on ","
+    auto split_line = split(line,',');
+    if (split_line.size() > 0) {
+      for (auto i =0; i<7; i++) {
+        what[i] = split_line[i+1];
+      }
+      if (split_line.size() == 8) {
+        sDum = split_line[7];
+      }
+      return;
+    }
+
+    // try splitting on " "
+    split_line = split(line,' ');
+    if (split_line.size() > 0) {
+      return;
+    }
+
+
   }
-  if (what[index].empty()) {
-    return std::nan("");
+  else {
+    // TODO implement FIXED cards
   }
 
-  std::size_t characters = 0;
-  const std::string value = what[index];
-  const double result = std::stod(value, &characters);
-  if (characters != value.size()) {
-    throw std::invalid_argument("Invalid FLUKA WHAT value: " + value);
+}
+
+G4double G4FLUKALoader::Card::WhatAsDouble(std::size_t index) const
+{
+  return 0.0;
+}
+
+void G4FLUKALoader::Card::Print() const {
+  std::cout << keyword << ", " << what[0] << ", " << what[1] << ", " << what[2] << ", "
+                               << what[3] << ", " << what[4] << ", " << what[5] << ", " << sDum << std::endl;
+}
+
+void G4FLUKALoader::Body::Parse(std::string &line, std::istringstream &input,
+                                bool free, bool high_precision) {
+  keyword = line.substr(0, 8);
+
+  if (free) {
+    auto compound_line = compound(line, input);
+    auto split_line = split(compound_line, ' ');
+    name = split_line[1];
+    auto nparameter = split_line.size()-2;
+    for (auto i =0; i<nparameter; i++) {
+      params.emplace_back(std::stod(split_line[i+2].c_str()));
+    }
+
   }
-  return result;
+  else {
+    // TODO imlement fixed body
+  }
+}
+
+void G4FLUKALoader::Body::Print() const {
+  std::cout << keyword << ", " << name << " ";
+  for (auto p : params) {
+    std::cout << p << ", ";
+  }
+  if (transform.size() == 0) {
+    std::cout << "no transform";
+  }
+  else {
+    for (auto t : transform) {
+      std::cout << t << ", ";
+    }
+  }
+
+  std::cout << std::endl;
+}
+
+void G4FLUKALoader::Zone::Parse(std::string &zone_string, std::istringstream &input, bool free) {
+  if (free) {
+    zone_string = checkRegionFormat(zone_string);
+    auto bodyAndOpStrings = split(zone_string, ' ');
+    for (auto bodyAndOpString : bodyAndOpStrings) {
+      auto op = bodyAndOpString[0];
+      auto body = bodyAndOpString.substr(1,bodyAndOpString.size()-1);
+      if (op == '-') {
+        opAndBodies.emplace_back(std::make_pair(operation::outside, body));
+      }
+      if (op == '+') {
+        opAndBodies.emplace_back(std::make_pair(operation::inside, body));
+      }
+
+    }
+  }
+}
+
+void G4FLUKALoader::Zone::Print() const {
+  for (auto bo : opAndBodies) {
+    if (bo.first == operation::outside) {
+      std::cout << "-" << bo.second << " ";
+    }
+    else if (bo.first == operation::inside) {
+      std::cout << "+" << bo.second << " ";
+    }
+  }
+  std::cout << std::endl;
+}
+
+void G4FLUKALoader::Region::Parse(std::string &line, std::istringstream &input, bool free) {
+
+  if (free) {
+    // compound lines
+    G4String compound_line = compound(line, input);
+    compound_line = collapseWhitespace(compound_line);
+
+    std::stringstream ss(compound_line);
+    ss >> name >> n;
+
+    G4String region_line;
+    std::getline(ss, region_line);
+
+    auto zone_strings = split(region_line, '|');
+
+    for (auto zone_string : zone_strings) {
+      auto z = Zone();
+      z.Parse(zone_string, input, free);
+      zones.emplace_back(z);
+    }
+  }
+}
+
+void G4FLUKALoader::Region::Print() const {
+  std::cout << name << " " << n << std::endl;
+  for (auto z : zones) {
+    z.Print();
+  }
 }
 
 void G4FLUKALoader::Load(const G4String& filename)
@@ -119,47 +297,168 @@ void G4FLUKALoader::LoadText(const G4String& text)
   fCards.clear();
   fRegions.clear();
   fRawLines.clear();
+  fTransformStack.clear();
 
+  std::string title;
+  bool free = false;
+  bool high_precision = false;
   std::istringstream input(text);
-  std::string line;
-  std::size_t lineNumber = 0;
-  std::string logicalLine;
-  std::size_t logicalLineNumber = 0;
-  bool hasLogicalLine = false;
 
-  const auto parseLogicalLine = [&]() {
-    if (!hasLogicalLine) {
-      return;
-    }
-    fRawLines.emplace_back(logicalLine);
-    ParseLine(logicalLine, logicalLineNumber);
-    logicalLine.clear();
-    hasLogicalLine = false;
-  };
+  while (!input.eof()) {
+    std::string line;
+    std::getline(input, line);
 
-  while (std::getline(input, line)) {
-    ++lineNumber;
-    if (!line.empty() && line.back() == '\r') {
-      line.pop_back();
-    }
+    // get first 8 characters of line
+    auto keyword = line.substr(0, 8);
+    auto token = line.substr(0, line.find(' '));
 
-    const bool isContinuation =
-        line.size() >= 8 &&
-        std::all_of(line.begin(), line.begin() + 8,
-                    [](unsigned char character) {
-                      return std::isspace(character);
-                    });
-    if (isContinuation && hasLogicalLine && !logicalLine.empty()) {
-      logicalLine += line;
+
+    // comment  line
+    if (keyword[0] == '*') {
       continue;
     }
+    else if (keyword == "ASSIGNMA") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+      fFileInfo.nAssignments++;
+    }
+    else if (to_upper(token) == "COMPOUND") {
 
-    parseLogicalLine();
-    logicalLine = line;
-    logicalLineNumber = lineNumber;
-    hasLogicalLine = true;
+    }
+    else if (to_upper(token) == "BEAM") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "BEAMPOS") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "DEFAULTS") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "DELTARAY") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "EMFCUT") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "END") {
+      continue;
+    }
+    else if (to_upper(token) == "FREE") {
+      free = true;
+    }
+    else if (to_upper(token) == "FIXED") {
+      free = false;
+    }
+    else if (to_upper(token) == "GEOBEGIN") {
+      std::string geoline;
+      std::getline(input, geoline);
+    }
+    else if (to_upper(token) == "GEOEND") {
+    }
+    else if (to_upper(token) == "MATERIAL") {
+
+    }
+    else if (to_upper(token) == "PAIRBREM") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "PART-THR") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "PHOTONUC") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "PHYSICS") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "RANDOMIZ") {
+    }
+    else if (to_upper(token) == "ROT-DEFI") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+      fFileInfo.nTransform++;
+    }
+    else if (to_upper(token) == "START") {
+
+    }
+    else if (to_upper(token) == "STOP") {
+
+    }
+    else if (to_upper(token) == "STEPSIZE") {
+      auto c = Card();
+      c.Parse(line, input, free);
+      fCards.emplace_back(c);
+    }
+    else if (to_upper(token) == "TITLE") {
+      std::getline(input, title);
+    }
+    else if (to_upper(token) == "USRBIN") {
+    }
+    else if (token == "REC") {
+      auto b = Body();
+      b.Parse(line, input, free, high_precision);
+      b.transform = fTransformStack;
+      fBodies.emplace_back(b);
+      fFileInfo.nREC++;
+    }
+    else if (token == "RCC") {
+      auto b = Body();
+      b.Parse(line, input, free, high_precision);
+      b.transform = fTransformStack;
+      fBodies.emplace_back(b);
+      fFileInfo.nRCC++;
+    }
+    else if (token == "RPP") {
+      auto b = Body();
+      b.Parse(line, input, free, high_precision);
+      b.transform = fTransformStack;
+      fBodies.emplace_back(b);
+      fFileInfo.nRPP++;
+    }
+    else if (token == "TRC") {
+      auto b = Body();
+      b.Parse(line, input, free, high_precision);
+      b.transform = fTransformStack;
+      fBodies.emplace_back(b);
+      fFileInfo.nTRC++;
+    }
+    else if (token == "$start_transform") {
+      fTransformStack.emplace_back(split(line,' ')[1]);
+    }
+    else if (token == "$end_transform") {
+      fTransformStack.pop_back();
+    }
+    else { // Must be a region
+      auto r = Region();
+      r.Parse(line, input, free);
+      fRegions.emplace_back(r);
+
+      fFileInfo.nRegions++;
+    }
+    // std::cout << keyword << " " << token << std::endl;
   }
-  parseLogicalLine();
+
+  fFileInfo.nCards = fCards.size();
+
 }
 
 const std::vector<G4FLUKALoader::Card>& G4FLUKALoader::Cards() const
@@ -182,122 +481,8 @@ const G4FLUKALoader::FileInfo& G4FLUKALoader::GetFileInfo() const
   return fFileInfo;
 }
 
-void G4FLUKALoader::ParseLine(const G4String& line, std::size_t lineNumber)
-{
-  // continue if comment
-  const std::string value = line;
-  if (value.empty() || value[0] == '*') {
-    return;
-  }
-
-  // preprocessor directive
-  if (value[0] == '#') {
-    return;
-  }
-
-  // store transform stack
-  if (value[0] == '$') {
-    if (value.find("$startTransform") != -1) {
-      fTransformStack.emplace_back(value);
-    }
-    else if (value.find("$endTransform") != -1) {
-      fTransformStack.pop_back();
-    }
-    return;
-  }
-
-  // no keyword
-  const std::string keyword = FirstToken(value);
-  if (keyword.empty()) {
-    return;
-  }
-
-  if (isAllowedCard(keyword)) {
-    ParseCard(line, lineNumber);
-  }
-  else {
-    ParseRegion(line, lineNumber);
-  }
-}
-
-void G4FLUKALoader::ParseCard(const G4String &line, std::size_t lineNumber) {
-  Card card;
-
-  const std::string keyword = FirstToken(line);
-  card.keyword = keyword;
-  card.raw = line;
-  card.lineNumber = lineNumber;
-  for (std::size_t index = 0; index < card.what.size(); ++index) {
-    card.what[index] = Field(line, 10 + index * 10, 10);
-  }
-  card.sDum = Field(line, 70, 10);
-  card.fTransformStack = fTransformStack;
-
-  fCards.push_back(card);
-}
-
-void G4FLUKALoader::ParseRegion(const G4String& line, std::size_t lineNumber)
-{
-  const std::string value = line;
-  if (value.size() <= 5) {
-    return;
-  }
-
-  std::istringstream input(value.substr(10));
-  std::string token;
-
-  // WHAT(1) is the number of zones; the remaining fields contain the
-  // signed surfaces making up those zones.
-  if (!(input >> token)) {
-    return;
-  }
-
-  Region region;
-  Zone zone;
-
-  region.lineNumber = lineNumber;
-
-  while (input >> token) {
-    std::size_t termStart = 0;
-    while (termStart < token.size()) {
-      if (token[termStart] == '|') {
-        if (!zone.opAndBody.empty()) {
-          region.zones.push_back(std::move(zone));
-          zone = Zone{};
-        }
-        ++termStart;
-        continue;
-      }
-
-      char sign = token[termStart];
-      if (sign != '+' && sign != '-') {
-        sign = '+';
-      }
-
-      const std::size_t bodyStart = termStart + 1;
-      const std::size_t nextTerm = token.find_first_of("+-|", bodyStart);
-      const std::string body = token.substr(
-          bodyStart, nextTerm == std::string::npos ? std::string::npos
-                                                    : nextTerm - bodyStart);
-      if (body.empty()) {
-        throw std::invalid_argument("Invalid FLUKA region term: " + line + " " + std::to_string(lineNumber));
-      }
-
-      zone.opAndBody.emplace_back(
-          sign == '+' ? inside : outside, G4String(body));
-      termStart = nextTerm == std::string::npos ? token.size() : nextTerm;
-    }
-  }
-
-  if (!zone.opAndBody.empty()) {
-    region.zones.push_back(std::move(zone));
-  }
-  if (!region.zones.empty()) {
-    fRegions.push_back(std::move(region));
-  }
-}
-
 void G4FLUKALoader::Construct() {
+
   // loop over cards and construct objects
   for (const auto& card : fCards) {
     if (card.keyword == "ARB") {
@@ -308,6 +493,7 @@ void G4FLUKALoader::Construct() {
     }
     else if (card.keyword == "RPP") {
       fFileInfo.nRPP++;
+      std::cout << card.keyword << " \"" << card.what[0] << "\" \"" << card.what[1] << "\"" << std::endl;
     }
     else if (card.keyword == "RAW") {
       fFileInfo.nRAW++;
