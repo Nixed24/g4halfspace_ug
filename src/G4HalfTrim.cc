@@ -72,6 +72,8 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 
     if (name == "Geom_Plane")
         uvFace = Handle(Geom_Plane)::DownCast(surface);
+    else
+        throw std::domain_error("Unsupported surface type");
 
     const G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, p);
     const G4double pu = projection.x();
@@ -92,9 +94,7 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
             winding--;
     }
 
-    // 0 -> False, winding number is 0, not within trim
-    // 1 -> True, winding number is 1, within the trim
-    return winding;
+    return winding != 0;
 }
 
 G4double G4HalfTrim::ImplicitFunction(const G4ThreeVector &p) const
@@ -133,3 +133,44 @@ std::vector<G4ThreeVector> G4HalfTrim::RayIntersection(const G4ThreeVector &p, c
     return intersections;
 }
 
+G4double G4HalfTrim::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVector &v) const
+{
+    return cachedSurface_->DistanceToSurface(p, v);
+}
+
+G4double G4HalfTrim::SignedDistance(const G4ThreeVector &p) const
+{
+    return cachedSurface_->SignedDistance(p);
+}
+
+G4ThreeVector G4HalfTrim::ClosestSurfacePoint(const G4ThreeVector &p) const
+{
+    return cachedSurface_->ClosestSurfacePoint(p);
+}
+
+G4ThreeVector G4HalfTrim::SurfaceNormal(const G4ThreeVector &p) const
+{
+    return cachedSurface_->SurfaceNormal(p);
+}
+
+G4HalfSurface *G4HalfTrim::CopyTransform(const G4AffineTransform &t) const
+{
+    return cachedSurface_->CopyTransform(t);
+}
+
+void G4HalfTrim::Transform(const G4AffineTransform &t)
+{
+    cachedSurface_->Transform(t);
+
+}
+
+std::ostream &G4HalfTrim::StreamInfo(std::ostream &os) const
+{
+    os << "G4HalfTrim" << G4endl;
+    return os;
+}
+
+G4SurfaceMeshCGAL* G4HalfTrim::GetSurfaceMesh()
+{
+    return cachedSurface_->GetSurfaceMesh();
+}
