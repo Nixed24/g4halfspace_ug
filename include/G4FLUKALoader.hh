@@ -5,6 +5,7 @@
 #include "G4Types.hh"
 
 #include "G4HalfSurface.hh"
+#include "G4FLUKAMessenger.hh"
 
 #include <G4PVPlacement.hh>
 
@@ -126,6 +127,7 @@ public:
     G4double scale = 1;
 
     void fromCard(const Card &c);
+    void Print();
   };
 
   struct Zone {
@@ -181,6 +183,9 @@ public:
     void Print() const;
   };
 
+  G4FLUKALoader();
+  ~G4FLUKALoader();
+
   void Load(const G4String& filename);
   void LoadText(const G4String& text);
 
@@ -190,6 +195,11 @@ public:
 
 
   const FileInfo& GetFileInfo() const;
+
+  std::map<G4String, Body> GetBodyMap();
+  std::map<G4String, std::vector<Rot_defi>> GetRot_defiMap();
+  std::map<G4String, Region> GetRegionMap();
+
   G4FLUKALoader::Body GetBody(const G4String& name);
   std::vector<Rot_defi> GetRot_defi(const G4String& name);
   G4FLUKALoader::Region GetRegion(const G4String& name);
@@ -203,6 +213,8 @@ private:
   void ConstructRegions();
 
   bool isAllowedCard(std::string card) const;
+
+  G4FLUKAMessenger *messenger;
 
   FileInfo fFileInfo;
   std::vector<Card> fCards;

@@ -11,6 +11,8 @@
 #include <string>
 #include <utility>
 
+#include "G4FLUKAMessenger.hh"
+
 namespace {
   std::string to_upper(std::string s) {
     for (char& c : s) c = std::toupper(static_cast<unsigned char>(c));
@@ -162,7 +164,7 @@ void G4FLUKALoader::Card::Parse(std::string &line, std::istringstream &input, bo
         what[i] = split_line[i+1];
       }
       if (split_line.size() == 8) {
-        sDum = split_line[7];
+        sDum = collapseWhitespace(split_line[7]);
       }
       return;
     }
@@ -199,6 +201,7 @@ void G4FLUKALoader::Body::Parse(std::string &line, std::istringstream &input,
     auto compound_line = compound(line, input);
     auto split_line = split(compound_line, ' ');
     name = split_line[1];
+    //std::cout << name << std::endl;
     auto nparameter = split_line.size()-2;
     for (auto i =0; i<nparameter; i++) {
       params.emplace_back(std::stod(split_line[i+2].c_str()));
@@ -211,20 +214,20 @@ void G4FLUKALoader::Body::Parse(std::string &line, std::istringstream &input,
 }
 
 void G4FLUKALoader::Body::Print() const {
-  std::cout << keyword << ", " << name << " ";
+  G4cout << keyword << ", " << name << " ";
   for (auto p : params) {
-    std::cout << p << ", ";
+    G4cout << p << ", ";
   }
   if (transform.size() == 0) {
-    std::cout << "no transform";
+    G4cout << "no transform";
   }
   else {
     for (auto t : transform) {
-      std::cout << t << ", ";
+      G4cout << t << ", ";
     }
   }
 
-  std::cout << std::endl;
+  G4cout << std::endl;
 }
 
 void G4FLUKALoader::Rot_defi::fromCard(const Card &c) {
@@ -264,6 +267,12 @@ void G4FLUKALoader::Rot_defi::fromCard(const Card &c) {
   name = c.sDum;
 }
 
+void G4FLUKALoader::Rot_defi::Print() {
+  G4cout << name << " " << index << " " << eAxis << " "
+         << polar << " " << azimuthal << " " << x << " "
+         << y << " " << z << G4endl;;
+}
+
 void G4FLUKALoader::Zone::Parse(std::string &zone_string, std::istringstream &input, bool free) {
   if (free) {
     zone_string = checkRegionFormat(zone_string);
@@ -285,13 +294,13 @@ void G4FLUKALoader::Zone::Parse(std::string &zone_string, std::istringstream &in
 void G4FLUKALoader::Zone::Print() const {
   for (auto bo : opAndBodies) {
     if (bo.first == operation::outside) {
-      std::cout << "-" << bo.second << " ";
+      G4cout << "-" << bo.second << " ";
     }
     else if (bo.first == operation::inside) {
-      std::cout << "+" << bo.second << " ";
+      G4cout << "+" << bo.second << " ";
     }
   }
-  std::cout << std::endl;
+  G4cout << std::endl;
 }
 
 void G4FLUKALoader::Region::Parse(std::string &line, std::istringstream &input, bool free) {
@@ -318,10 +327,18 @@ void G4FLUKALoader::Region::Parse(std::string &line, std::istringstream &input, 
 }
 
 void G4FLUKALoader::Region::Print() const {
-  std::cout << name << " " << n << std::endl;
+  G4cout << name << " " << n << std::endl;
   for (auto z : zones) {
     z.Print();
   }
+}
+
+G4FLUKALoader::G4FLUKALoader() {
+  messenger = new G4FLUKAMessenger(this);
+}
+
+G4FLUKALoader::~G4FLUKALoader() {
+  delete messenger;
 }
 
 void G4FLUKALoader::Load(const G4String& filename)
@@ -535,8 +552,21 @@ const G4FLUKALoader::FileInfo& G4FLUKALoader::GetFileInfo() const
   return fFileInfo;
 }
 
-G4FLUKALoader::Body G4FLUKALoader::GetBody(const G4String& name) {
-  if(fBodyMap.find(name) == fBodyMap.end()) {
+std::map<G4String, G4FLUKALoader::Body> G4FLUKALoader::GetBodyMap() {
+  return fBodyMap;
+}
+
+std::map<G4String, std::vector<G4FLUKALoader::Rot_defi>> G4FLUKALoader::GetRot_defiMap() {
+  return fRotdefiMap;
+}
+
+std::map<G4String, G4FLUKALoader::Region> G4FLUKALoader::GetRegionMap() {
+  return fRegionMap;
+}
+
+G4FLUKALoader::Body G4FLUKALoader::GetBody(const G4String& name)
+{
+  if(fBodyMap.find(name) != fBodyMap.end()) {
     return fBodyMap[name];
   }
   else {
@@ -544,8 +574,9 @@ G4FLUKALoader::Body G4FLUKALoader::GetBody(const G4String& name) {
   }
 }
 
-std::vector<G4FLUKALoader::Rot_defi> G4FLUKALoader::GetRot_defi(const G4String &name)  {
-  if (fRotdefiMap.find(name) == fRotdefiMap.end()) {
+std::vector<G4FLUKALoader::Rot_defi> G4FLUKALoader::GetRot_defi(const G4String &name)
+{
+  if (fRotdefiMap.find(name) != fRotdefiMap.end()) {
     return fRotdefiMap[name];
   }
   else {
@@ -554,7 +585,7 @@ std::vector<G4FLUKALoader::Rot_defi> G4FLUKALoader::GetRot_defi(const G4String &
 }
 
 G4FLUKALoader::Region G4FLUKALoader::GetRegion(const G4String& name) {
-  if (fRegionMap.find(name) == fRegionMap.end()) {
+  if (fRegionMap.find(name) != fRegionMap.end()) {
     return fRegionMap[name];
   }
   else {
