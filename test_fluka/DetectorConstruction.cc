@@ -12,25 +12,6 @@
 #include "G4HalfSolid.hh"
 #include "G4HalfPlane.hh"
 
-G4HalfConvexSolid* makeCube(G4double halfLength)
-{
-    const std::vector<G4HalfSurface*> cubeList({
-        new G4HalfPlane(G4ThreeVector(1,0,0), halfLength),
-        new G4HalfPlane(G4ThreeVector(0,1,0), halfLength),
-        new G4HalfPlane (G4ThreeVector(0,0,1), halfLength),
-        new G4HalfPlane (G4ThreeVector(-1,0,0), halfLength),
-        new G4HalfPlane (G4ThreeVector(0,-1,0), halfLength),
-        new G4HalfPlane (G4ThreeVector(0,0,-1), halfLength)
-    });
-
-    return new G4HalfConvexSolid(cubeList, {});
-}
-
-G4HalfConvexSolid* makeQuadric(G4double R)
-{
-    std::vector<G4HalfSurface*> quadList({new G4HalfQuadric(R)});
-    return new G4HalfConvexSolid(quadList);
-}
 
 DetectorConstruction::DetectorConstruction(const G4String& flukaFile)
 {
