@@ -114,3 +114,22 @@ EInside G4HalfTrim::Inside(const G4ThreeVector &p) const
     return kOutside;
 }
 
+std::vector<G4ThreeVector> G4HalfTrim::RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const
+{
+    if (v.mag() == 0)
+        throw std::invalid_argument("G4HalfTrim::RayIntersection : Cannot pass 0 magnitude unit vector");
+
+    const G4ThreeVector vUnit = v.unit();
+
+    std::vector<G4ThreeVector> intersections = cachedSurface_->RayIntersection(p, vUnit);
+
+    intersections.erase(std::remove_if(
+        intersections.begin(), intersections.end(),
+        [this](const G4ThreeVector &intersection)
+        {
+            return !WithinTrim(intersection);
+        }), intersections.end());
+
+    return intersections;
+}
+
