@@ -72,28 +72,29 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 
     if (name == "Geom_Plane")
         uvFace = Handle(Geom_Plane)::DownCast(surface);
-#if 0
-    G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, p);
-#endif
-    G4TwoVector projection{0,0};
-    G4double pu = projection.x();
-    G4double pv = projection.y();
+
+    const G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, p);
+    const G4double pu = projection.x();
+    const G4double pv = projection.y();
 
     for (const auto& curve : trimCurvesUV_)
     {
-        G4double ui = curve.startUV.X();
-        G4double vi = curve.startUV.Y();
-        G4double uf = curve.endUV.X();
-        G4double vf = curve.endUV.Y();
+        const G4double ui = curve.startUV.X();
+        const G4double vi = curve.startUV.Y();
+        const G4double uf = curve.endUV.X();
+        const G4double vf = curve.endUV.Y();
 
+        const G4double s = (vf - vi)*(ui - pu) + (uf - ui)*(pv - vi);
 
-        if (curve.startUV.Y() <= p.y() || p.y() < curve.endUV.Y())
+        if (vi < vf && s > 0)
             winding++;
-        if (curve.startUV.Y() >= p.y())
+        if (vi > vf && s < 0)
             winding--;
     }
 
-    return false;
+    // 0 -> False, winding number is 0, not within trim
+    // 1 -> True, winding number is 1, within the trim
+    return winding;
 }
 
 G4double G4HalfTrim::ImplicitFunction(const G4ThreeVector &p) const
@@ -103,21 +104,13 @@ G4double G4HalfTrim::ImplicitFunction(const G4ThreeVector &p) const
 
 EInside G4HalfTrim::Inside(const G4ThreeVector &p) const
 {
-    const gp_Pnt oP(p.x(), p.y(), p.z());
-    BRepClass_FaceClassifier classifier;
-    classifier.Perform(face_, oP, 1e-9);
     if (cachedSurface_->Inside(p) != kSurface)
     {
         return cachedSurface_->Inside(p);
     }
 
-    switch (classifier.State())
-    {
-        case TopAbs_IN: return kSurface;
-        case TopAbs_OUT: return kOutside;
-        case TopAbs_ON: return kSurface;
-        default:
-            throw std::logic_error("Unknown state in G4HalfTrim::Inside");
-    }
+    if (WithinTrim(p)) return kSurface;
+
+    return kOutside;
 }
 

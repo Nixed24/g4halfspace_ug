@@ -6,6 +6,8 @@
 #include "Geom_Surface.hxx"
 #include "Geom_Plane.hxx"
 #include "Geom_SphericalSurface.hxx"
+#include <gp_Pln.hxx>
+#include <gp_Ax3.hxx>
 #include <BRep_Tool.hxx>
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
@@ -57,4 +59,20 @@ G4HalfSurface *G4HalfTrimUtils::ConvertToHalfSphere(const TopoDS_Face& face)
     const G4double radius = sphere->Radius();
 
     return new G4HalfSphere(radius, centre);
+}
+
+G4TwoVector G4HalfTrimUtils::ProjectToPlaneUV(const Handle(Geom_Plane) &plane, const G4ThreeVector &p)
+{
+    if (plane.IsNull())
+        throw std::invalid_argument("Passed in surface not a plane");
+
+    const gp_Pln pln = plane->Pln();
+    const gp_Ax3 pos = pln.Position(); // Plane coordinate system
+
+    const gp_Vec d(pos.Location(), gp_Pnt(p.x(), p.y(), p.z())); // (P - O) vector
+
+    const G4double u = d.Dot(gp_Vec(pos.XDirection()));
+    const G4double v = d.Dot(gp_Vec(pos.YDirection()));
+
+    return G4TwoVector{u, v};
 }
