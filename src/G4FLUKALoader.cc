@@ -102,6 +102,20 @@ namespace {
 
   }
 
+  G4double whatAsDouble(std::string what) {
+    if (what.empty()) {
+      return 0;
+    }
+    else {
+      try {
+        return std::stod(what);
+      }
+      catch (...) {
+        return 0;
+      }
+    }
+  }
+
 }
 void G4FLUKALoader::FileInfo::Print() const
 {
