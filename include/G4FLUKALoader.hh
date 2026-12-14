@@ -6,6 +6,8 @@
 
 #include "G4HalfSurface.hh"
 
+#include <G4PVPlacement.hh>
+
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -192,6 +194,7 @@ public:
   std::vector<Rot_defi> GetRot_defi(const G4String& name);
   G4FLUKALoader::Region GetRegion(const G4String& name);
 
+  G4PVPlacement* GetPVPlacement(const G4String& region_name);
 
 private:
   void Construct();

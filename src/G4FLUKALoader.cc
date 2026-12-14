@@ -468,6 +468,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
       b.Parse(line, input, free, high_precision);
       b.transform = fTransformStack;
       fBodies.emplace_back(b);
+      fBodyMap[b.name] = b;
       fFileInfo.nREC++;
     }
     else if (token == "RCC") {
@@ -475,6 +476,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
       b.Parse(line, input, free, high_precision);
       b.transform = fTransformStack;
       fBodies.emplace_back(b);
+      fBodyMap[b.name] = b;
       fFileInfo.nRCC++;
     }
     else if (token == "RPP") {
@@ -482,6 +484,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
       b.Parse(line, input, free, high_precision);
       b.transform = fTransformStack;
       fBodies.emplace_back(b);
+      fBodyMap[b.name] = b;
       fFileInfo.nRPP++;
     }
     else if (token == "TRC") {
@@ -489,6 +492,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
       b.Parse(line, input, free, high_precision);
       b.transform = fTransformStack;
       fBodies.emplace_back(b);
+      fBodyMap[b.name] = b;
       fFileInfo.nTRC++;
     }
     else if (token == "$start_transform") {
@@ -501,7 +505,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
       auto r = Region();
       r.Parse(line, input, free);
       fRegions.emplace_back(r);
-
+      fRegionMap[r.name] = r;
       fFileInfo.nRegions++;
     }
     // std::cout << keyword << " " << token << std::endl;
@@ -556,6 +560,11 @@ G4FLUKALoader::Region G4FLUKALoader::GetRegion(const G4String& name) {
   else {
     throw std::out_of_range(+ " not found in fRegionMap");
   }
+}
+
+G4PVPlacement* G4FLUKALoader::GetPVPlacement(const G4String& name) {
+  G4PVPlacement* pl; // TODO construct
+  return pl;
 }
 
 void G4FLUKALoader::Construct() {
