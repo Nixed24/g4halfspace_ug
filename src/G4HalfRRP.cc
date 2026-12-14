@@ -57,7 +57,7 @@ void G4HalfRRP::Transform(const G4AffineTransform &t)
 
 G4ThreeVector G4HalfRRP::ClosestSurfacePoint(const G4ThreeVector &p) const
 {
-    return CachedSolid->ClosestSurfacePoint(p );
+    return CachedSolid->ClosestSurfacePoint(p);
 }
 
 G4ThreeVector G4HalfRRP::SurfaceNormal(const G4ThreeVector &p) const
