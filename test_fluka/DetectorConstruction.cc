@@ -56,6 +56,22 @@ G4VPhysicalVolume* DetectorConstruction::Construct() {
                                      0,
                                      false);
 
-      return physWorld;
+
+    auto s = fFlukaLoader.GetHalfSolid("rppreg");
+
+    auto hs_logical  = new G4LogicalVolume(s,
+                                           world_mat,
+                                           "hs_logical");
+
+    auto hs_physical = new G4PVPlacement(nullptr,
+                                         G4ThreeVector(),
+                                         hs_logical,
+                                         "hs_physical",
+                                         logicWorld,
+                                         false,
+                                         0,
+                                         false);
+
+    return physWorld;
 }
 

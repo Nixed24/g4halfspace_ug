@@ -1,9 +1,12 @@
 #include "G4FLUKALoader.hh"
+
 #include "G4HalfRRP.hh"
+#include "G4HalfConvexSolid.hh"
+#include "G4HalfSolid.hh"
+
+#include "G4FLUKAMessenger.hh"
 
 #include <algorithm>
-#include <cctype>
-#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -11,7 +14,6 @@
 #include <string>
 #include <utility>
 
-#include "G4FLUKAMessenger.hh"
 
 namespace {
   std::string to_upper(std::string s) {
@@ -195,7 +197,8 @@ void G4FLUKALoader::Card::Print() const {
 
 void G4FLUKALoader::Body::Parse(std::string &line, std::istringstream &input,
                                 bool free, bool high_precision) {
-  keyword = line.substr(0, 8);
+  auto ss = std::istringstream(line);
+  ss >> keyword;
 
   if (free) {
     auto compound_line = compound(line, input);
@@ -367,7 +370,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
   fTransformStack.clear();
 
   std::string title;
-  bool free = false;
+  bool free = true;
   bool high_precision = false;
   std::istringstream input(text);
 
@@ -593,6 +596,13 @@ G4FLUKALoader::Region G4FLUKALoader::GetRegion(const G4String& name) {
   }
 }
 
+G4HalfSolid* G4FLUKALoader::GetHalfSolid(const G4String& name) {
+  if (fSolidMap.find(name) != fSolidMap.end()) {
+    return fSolidMap[name];
+  }
+  return nullptr;
+}
+
 G4PVPlacement* G4FLUKALoader::GetPVPlacement(const G4String& name) {
   G4PVPlacement* pl; // TODO construct
   return pl;
@@ -605,6 +615,8 @@ void G4FLUKALoader::Construct() {
 }
 
 void G4FLUKALoader::ConstructTransformations() {
+
+  // build rotdefi map
   for (auto card : fCards) {                       // Loop over cards
     if (to_upper(card.keyword) == "ROT-DEFI") {    // select only rot-defi cards
       auto t = Rot_defi();                            // create object
@@ -614,6 +626,10 @@ void G4FLUKALoader::ConstructTransformations() {
       }
       fRotdefiMap[t.name].emplace_back(t);
     }
+  }
+
+  // build transformation map
+  for (auto rm : fRotdefiMap) {
   }
 }
 
@@ -626,6 +642,10 @@ void G4FLUKALoader::ConstructBodies() {
     else if (body.keyword == "BOX") {
     }
     else if (body.keyword == "RPP") {
+      auto b = new G4HalfRRP(body.params[0], body.params[1],
+                             body.params[2], body.params[3],
+                             body.params[4], body.params[5]);
+      fSurfaceMap[body.name] = b;
     }
     else if (body.keyword == "RAW") {
     }
@@ -668,7 +688,22 @@ void G4FLUKALoader::ConstructBodies() {
 }
 
 void G4FLUKALoader::ConstructRegions() {
-
+  for (const auto& region : fRegions) {
+    auto s = new G4HalfSolid();
+    for (const auto& zone : region.zones) {
+      auto cs = new G4HalfConvexSolid();
+      for (const auto& sao : zone.opAndBodies) {
+        if (sao.first == operation::inside) {
+          cs->AddIntersectionSurface(fSurfaceMap[sao.second]);
+        }
+        else if (sao.first == operation::outside) {
+          cs->AddSubtractionSurface(fSurfaceMap[sao.second]);
+        }
+      }
+      s->AddConvexSolid(cs);
+    }
+    fSolidMap[region.name] = s;
+  }
 }
 
 inline bool G4FLUKALoader::isAllowedCard(std::string card) const {
