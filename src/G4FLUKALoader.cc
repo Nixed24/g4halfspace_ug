@@ -227,6 +227,43 @@ void G4FLUKALoader::Body::Print() const {
   std::cout << std::endl;
 }
 
+void G4FLUKALoader::Rot_defi::fromCard(const Card &c) {
+  auto what1 = std::stoi(c.what[0]);
+  auto i =-1;
+  auto j =-1;
+
+  if (what1 > 0 && what1 <= 100) { // i = what0, j =0
+    i = what1;
+    j = 0;
+  }
+  else if (what1 > 100 && what1 <=1000) { // what0 = i + j * 100
+    i = what1 % 100;
+    j = (what1 - i)/100;
+  }
+  else if (what1 > 1000) { // what0 = j + i*1000
+    j = what1 % 1000;
+    i = (what1 - j)/1000;
+  }
+
+  // transform index
+  index = i;
+
+  // transform axis
+  if (j == 1) eAxis = axis::xaxis;
+  else if (j == 2) eAxis = axis::yaxis;
+  else if (j == 3) eAxis = axis::zaxis;
+
+  // set variables
+  polar = whatAsDouble(c.what[1]);
+  azimuthal = whatAsDouble(c.what[2]);
+  x = whatAsDouble(c.what[3]);
+  y = whatAsDouble(c.what[4]);
+  z = whatAsDouble(c.what[5]);
+
+  // set name
+  name = c.sDum;
+}
+
 void G4FLUKALoader::Zone::Parse(std::string &zone_string, std::istringstream &input, bool free) {
   if (free) {
     zone_string = checkRegionFormat(zone_string);

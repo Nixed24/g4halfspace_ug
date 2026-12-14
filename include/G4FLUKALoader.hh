@@ -106,7 +106,11 @@ public:
     void Print() const;
   };
 
-  struct Transformation {
+  struct Rot_defi {
+
+    G4int index;
+    G4String name;
+
     enum axis {
       xaxis, yaxis, zaxis
     };
@@ -119,6 +123,7 @@ public:
     G4double z = 0;
     G4double scale = 1;
 
+    void fromCard(const Card &c);
   };
 
   struct Zone {
