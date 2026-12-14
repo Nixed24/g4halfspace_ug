@@ -183,25 +183,36 @@ public:
   void LoadText(const G4String& text);
 
   const std::vector<Card>& Cards() const;
+  const std::vector<Body>& Bodies() const;
   const std::vector<Region>& Regions() const;
-  const std::vector<G4String>& RawLines() const;
+
+
   const FileInfo& GetFileInfo() const;
+  G4FLUKALoader::Body GetBody(const G4String& name);
+  std::vector<Rot_defi> GetRot_defi(const G4String& name);
+  G4FLUKALoader::Region GetRegion(const G4String& name);
+
 
 private:
   void Construct();
+  void ConstructTransformations();
+  void ConstructBodies();
+  void ConstructRegions();
 
   bool isAllowedCard(std::string card) const;
 
   FileInfo fFileInfo;
   std::vector<Card> fCards;
   std::vector<Body> fBodies;
+  std::map<G4String, Body>  fBodyMap;
   std::vector<Region> fRegions;
-  std::vector<G4String> fRawLines;
+  std::map<G4String, Region> fRegionMap;
+  std::map<G4String, std::vector<Rot_defi>> fRotdefiMap;
   std::vector<G4String> fTransformStack;
 
-  std::map<G4String, Transformation> fTransformations;
-  std::map<G4String, G4HalfSurface*> surfaceMap;
-  std::map<G4String, Region> regionMap;
+  std::map<G4String, G4Transform3D*> fTransformMap;
+  std::map<G4String, G4HalfSurface*> fSurfaceMap;
+  std::map<G4String, Region> fSolidMap;
 };
 
 #endif

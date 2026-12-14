@@ -347,7 +347,6 @@ void G4FLUKALoader::LoadText(const G4String& text)
   fFileInfo = FileInfo();
   fCards.clear();
   fRegions.clear();
-  fRawLines.clear();
   fTransformStack.clear();
 
   std::string title;
@@ -509,6 +508,7 @@ void G4FLUKALoader::LoadText(const G4String& text)
   }
 
   fFileInfo.nCards = fCards.size();
+  fFileInfo.nBodies = fBodies.size();
 
 }
 
@@ -517,14 +517,13 @@ const std::vector<G4FLUKALoader::Card>& G4FLUKALoader::Cards() const
   return fCards;
 }
 
+const std::vector<G4FLUKALoader::Body>& G4FLUKALoader::Bodies() const {
+  return fBodies;
+}
+
 const std::vector<G4FLUKALoader::Region>& G4FLUKALoader::Regions() const
 {
   return fRegions;
-}
-
-const std::vector<G4String>& G4FLUKALoader::RawLines() const
-{
-  return fRawLines;
 }
 
 const G4FLUKALoader::FileInfo& G4FLUKALoader::GetFileInfo() const
@@ -532,77 +531,104 @@ const G4FLUKALoader::FileInfo& G4FLUKALoader::GetFileInfo() const
   return fFileInfo;
 }
 
+G4FLUKALoader::Body G4FLUKALoader::GetBody(const G4String& name) {
+  if(fBodyMap.find(name) == fBodyMap.end()) {
+    return fBodyMap[name];
+  }
+  else {
+    throw std::out_of_range(name  + " not found in fBodyMap");
+  }
+}
+
+std::vector<G4FLUKALoader::Rot_defi> G4FLUKALoader::GetRot_defi(const G4String &name)  {
+  if (fRotdefiMap.find(name) == fRotdefiMap.end()) {
+    return fRotdefiMap[name];
+  }
+  else {
+    throw std::out_of_range(+ " not found in fRotdefiMap");
+  }
+}
+
+G4FLUKALoader::Region G4FLUKALoader::GetRegion(const G4String& name) {
+  if (fRegionMap.find(name) == fRegionMap.end()) {
+    return fRegionMap[name];
+  }
+  else {
+    throw std::out_of_range(+ " not found in fRegionMap");
+  }
+}
+
 void G4FLUKALoader::Construct() {
+  ConstructTransformations();
+  ConstructBodies();
+  ConstructRegions();
+}
+
+void G4FLUKALoader::ConstructTransformations() {
+  for (auto card : fCards) {                       // Loop over cards
+    if (to_upper(card.keyword) == "ROT-DEFI") {    // select only rot-defi cards
+      auto t = Rot_defi();                            // create object
+      t.fromCard(card);                               // populate from card
+      if (fRotdefiMap.find(t.name) == fRotdefiMap.end()) {
+        fRotdefiMap[t.name] = std::vector<Rot_defi>();
+      }
+      fRotdefiMap[t.name].emplace_back(t);
+    }
+  }
+}
+
+void G4FLUKALoader::ConstructBodies() {
 
   // loop over cards and construct objects
-  for (const auto& card : fCards) {
-    if (card.keyword == "ARB") {
-      fFileInfo.nARB++;
+  for (const auto& body : fBodies) {
+    if (body.keyword == "ARB") {
     }
-    else if (card.keyword == "BOX") {
-      fFileInfo.nBOX++;
+    else if (body.keyword == "BOX") {
     }
-    else if (card.keyword == "RPP") {
-      fFileInfo.nRPP++;
-      std::cout << card.keyword << " \"" << card.what[0] << "\" \"" << card.what[1] << "\"" << std::endl;
+    else if (body.keyword == "RPP") {
     }
-    else if (card.keyword == "RAW") {
-      fFileInfo.nRAW++;
+    else if (body.keyword == "RAW") {
     }
-    else if (card.keyword == "WED") {
-      fFileInfo.nWED++;
+    else if (body.keyword == "WED") {
     }
-    else if (card.keyword == "SPH") {
-      fFileInfo.nSPH++;
+    else if (body.keyword == "SPH") {
     }
-    else if (card.keyword == "ELL") {
-      fFileInfo.nELL++;
+    else if (body.keyword == "ELL") {
     }
-    else if (card.keyword == "TRC") {
-      fFileInfo.nTRC++;
+    else if (body.keyword == "TRC") {
     }
-    else if (card.keyword == "RCC") {
-      fFileInfo.nRCC++;
+    else if (body.keyword == "RCC") {
     }
-    else if (card.keyword == "REC") {
-      fFileInfo.nREC++;
+    else if (body.keyword == "REC") {
     }
-    else if (card.keyword == "XCC") {
-      fFileInfo.nXCC++;
+    else if (body.keyword == "XCC") {
     }
-    else if (card.keyword == "YCC") {
-      fFileInfo.nYCC++;
+    else if (body.keyword == "YCC") {
     }
-    else if (card.keyword == "ZCC") {
-      fFileInfo.nZCC++;
+    else if (body.keyword == "ZCC") {
     }
-    else if (card.keyword == "XEC") {
-      fFileInfo.nXEC++;
+    else if (body.keyword == "XEC") {
     }
-    else if (card.keyword == "YEC") {
-      fFileInfo.nYEC++;
+    else if (body.keyword == "YEC") {
     }
-    else if (card.keyword == "ZEC") {
-      fFileInfo.nZEC++;
+    else if (body.keyword == "ZEC") {
     }
-    else if (card.keyword == "XYP") {
-      fFileInfo.nXYP++;
+    else if (body.keyword == "XYP") {
     }
-    else if (card.keyword == "XZP") {
-      fFileInfo.nXZP++;
+    else if (body.keyword == "XZP") {
     }
-    else if (card.keyword == "YZP") {
-      fFileInfo.nYZP++;
+    else if (body.keyword == "YZP") {
     }
-    else if (card.keyword == "PLA") {
-      fFileInfo.nPLA++;
+    else if (body.keyword == "PLA") {
     }
-    else if (card.keyword == "QUA") {
-      fFileInfo.nQUA++;
+    else if (body.keyword == "QUA") {
     }
   }
 
-  // loop over regions
+}
+
+void G4FLUKALoader::ConstructRegions() {
+
 }
 
 inline bool G4FLUKALoader::isAllowedCard(std::string card) const {
