@@ -61,6 +61,10 @@ std::vector<G4ThreeVector> G4HalfSolid::RayIntersection(const G4ThreeVector &p, 
         intersections.insert(intersections.end(), componentIntersections.begin(), componentIntersections.end());
     }
 
+    std::sort(intersections.begin(), intersections.end(),
+              [&p](const G4ThreeVector& a, const G4ThreeVector& b)
+              { return (a - p).mag2() < (b - p).mag2(); });
+
     return intersections;
 }
 
