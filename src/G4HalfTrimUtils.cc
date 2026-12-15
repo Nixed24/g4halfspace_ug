@@ -1,7 +1,10 @@
 #include "G4HalfTrimUtils.hh"
 
+#include "G4HalfSolid.hh"
 #include "G4HalfPlane.hh"
 #include "G4HalfSphere.hh"
+#include "G4HalfTrim.hh"
+#include "G4HalfBasicTrimSolid.hh"
 
 #include "Geom_Surface.hxx"
 #include "Geom_Plane.hxx"
@@ -9,6 +12,15 @@
 #include <gp_Pln.hxx>
 #include <gp_Ax3.hxx>
 #include <BRep_Tool.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopoDS.hxx>
+
+#include <BRepMesh_IncrementalMesh.hxx>
+#include <Poly_Triangulation.hxx>
+#include <TopLoc_Location.hxx>
+#include <map>
+#include <array>
+
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
 {
@@ -75,4 +87,29 @@ G4TwoVector G4HalfTrimUtils::ProjectToPlaneUV(const Handle(Geom_Plane) &plane, c
     const G4double v = d.Dot(gp_Vec(pos.YDirection()));
 
     return G4TwoVector{u, v};
+}
+
+G4HalfSolid *G4HalfTrimUtils::ConvertToHalfSolid(const TopoDS_Shape &loadedShape)
+{
+    std::vector<G4HalfConvexSolid*> convexSolids;
+
+    for (TopExp_Explorer solidExp(loadedShape, TopAbs_SOLID); solidExp.More(); solidExp.Next())
+    {
+        std::vector<G4HalfTrim*> faceSurfaces;
+
+        for (TopExp_Explorer faceExp(solidExp.Current(), TopAbs_FACE); faceExp.More(); faceExp.Next())
+        {
+            const TopoDS_Face face = TopoDS::Face(faceExp.Current());
+            if (face.IsNull())
+                throw std::logic_error("Something went wrong when exploring the face's shape!");
+
+            faceSurfaces.push_back(new G4HalfTrim(face));
+        }
+
+        convexSolids.push_back(new G4HalfBasicTrimSolid(faceSurfaces));   // intersection of all its faces
+    }
+
+    auto* solid = new G4HalfSolid(convexSolids, "SolidOfG4HalfTrims");
+
+    return solid;
 }
