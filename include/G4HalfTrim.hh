@@ -10,7 +10,7 @@
 
 struct TrimCurve
 {
-    Handle_Geom2d_Curve pCurve;
+    Handle(Geom2d_Curve) pCurve;
     G4double lowerT;
     G4double upperT;
     gp_Pnt2d startUV;

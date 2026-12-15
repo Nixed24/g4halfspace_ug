@@ -1,5 +1,5 @@
 #include "G4HalfRRP.hh"
-#include "G4HalfIntersectionSolid.hh"
+#include "G4HalfConvexSolid.hh"
 #include "G4HalfSurface.hh"
 #include "G4HalfPlane.hh"
 
@@ -57,7 +57,7 @@ void G4HalfRRP::Transform(const G4AffineTransform &t)
 
 G4ThreeVector G4HalfRRP::ClosestSurfacePoint(const G4ThreeVector &p) const
 {
-    return CachedSolid->ClosestSurfacePoint(p );
+    return CachedSolid->ClosestSurfacePoint(p);
 }
 
 G4ThreeVector G4HalfRRP::SurfaceNormal(const G4ThreeVector &p) const

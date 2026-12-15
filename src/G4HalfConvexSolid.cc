@@ -6,6 +6,8 @@
 #include "G4VoxelLimits.hh"
 
 
+G4HalfConvexSolid::G4HalfConvexSolid() {}
+
 G4HalfConvexSolid::G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
                                                  const std::vector<G4HalfSurface*>& subtractionSurfaces)
                                                      :  intersectionSurfaces_(intersectionSurfaces),
