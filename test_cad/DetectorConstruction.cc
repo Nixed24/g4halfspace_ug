@@ -21,6 +21,8 @@
 
 #include "G4HalfRRP.hh"
 #include "G4HalfSolid.hh"
+#include "G4HalfTrim.hh"
+#include "G4HalfTrimUtils.hh"
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
     : fCADFilename(cadFilename)
@@ -29,7 +31,11 @@ DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
-    std::vector<G4HalfConvexSolid*> solids;
+
+    auto solid = G4HalfTrimUtils::ConvertToHalfSolid(cadShape);
+
+    std::cout << "Is inside (0,0,0) : " << solid->Inside(G4ThreeVector{0.5*m,0.5*m,0.5*m}) << std::endl;
+    std::cout << "Is inside (2,2,2) : " << solid->Inside(G4ThreeVector{5*m,5*m,5*m}) << std::endl;
 #if 0
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
@@ -78,11 +84,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
-  auto placeholderSurface = new G4HalfRRP(1*m, 1*m, 1*m, 1*m, 1*m, 1*m);
-    auto convexSolid = new G4HalfConvexSolid({placeholderSurface});
-  const auto placeHolderSolid = new G4HalfSolid({convexSolid}, "PlaceHolder");
   auto* placeholderLogical = new G4LogicalVolume(
-      placeHolderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
+      solid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,
                     "CADPlaceholder", worldLogical, false, 0);
 
