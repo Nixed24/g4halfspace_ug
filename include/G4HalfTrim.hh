@@ -20,6 +20,7 @@ struct TrimCurve
 class G4HalfTrim : public G4HalfSurface
 {
     TopoDS_Face face_;
+    G4String surfaceTypeName_;
     std::vector<TopoDS_Wire> wireList_;
     std::vector<TopoDS_Edge> edgeList_;
     std::vector<TrimCurve> trimCurvesUV_;

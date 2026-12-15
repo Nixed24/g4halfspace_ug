@@ -29,8 +29,15 @@ std::vector<TrimCurve> G4HalfTrim::GetTrimCurves() const
     {
         TrimCurve curve;
         curve.pCurve = BRep_Tool::CurveOnSurface(edge, face_, curve.lowerT, curve.upperT);
-        curve.pCurve->D0(curve.lowerT, curve.startUV);
-        curve.pCurve->D0(curve.upperT, curve.endUV);
+
+        if (curve.pCurve.IsNull()) continue;
+
+        gp_Pnt2d upper, lower;
+        curve.pCurve->D0(curve.lowerT, lower);
+        curve.pCurve->D0(curve.upperT, upper);
+        if (edge.Orientation() == TopAbs_REVERSED) std::swap(upper,lower);
+        curve.startUV = lower;
+        curve.endUV = upper;
         trimCurves.push_back(curve);
     }
 
@@ -39,13 +46,11 @@ std::vector<TrimCurve> G4HalfTrim::GetTrimCurves() const
 
 G4HalfSurface* G4HalfTrim::GetHalfSurface() const
 {
-    const G4String surfaceName = BRep_Tool::Surface(face_)->DynamicType()->Name();
-
-    if (surfaceName == "Geom_Plane")
+    if (surfaceTypeName_ == "Geom_Plane")
     {
         return G4HalfTrimUtils::ConvertToHalfPlane(face_);
     }
-    if (surfaceName == "Geom_SphericalSurface")
+    if (surfaceTypeName_ == "Geom_SphericalSurface")
     {
         return G4HalfTrimUtils::ConvertToHalfSphere(face_);
     }
@@ -55,6 +60,7 @@ G4HalfSurface* G4HalfTrim::GetHalfSurface() const
 
 G4HalfTrim::G4HalfTrim(const TopoDS_Face& face) : face_(face)
 {
+    surfaceTypeName_ = BRep_Tool::Surface(face_)->DynamicType()->Name();
     AssignWiresAndEdges(face);
     trimCurvesUV_ = GetTrimCurves();
     cachedSurface_ = GetHalfSurface();
@@ -62,20 +68,22 @@ G4HalfTrim::G4HalfTrim(const TopoDS_Face& face) : face_(face)
 
 G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 {
-    if (cachedSurface_->Inside(p) != kSurface) return false;
+    G4ThreeVector point = p;
+
+    if (cachedSurface_->Inside(p) != kSurface)
+        point = cachedSurface_->ClosestSurfacePoint(p);
 
     G4int winding{0};
 
     const Handle(Geom_Surface) surface = BRep_Tool::Surface(face_);
-    const G4String name = surface->DynamicType()->Name();
     Handle(Geom_Plane) uvFace;
 
-    if (name == "Geom_Plane")
+    if (surfaceTypeName_ == "Geom_Plane")
         uvFace = Handle(Geom_Plane)::DownCast(surface);
     else
         throw std::domain_error("Unsupported surface type");
 
-    const G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, p);
+    const G4TwoVector projection = G4HalfTrimUtils::ProjectToPlaneUV(uvFace, point);
     const G4double pu = projection.x();
     const G4double pv = projection.y();
 
@@ -88,10 +96,16 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 
         const G4double s = (vf - vi)*(ui - pu) + (uf - ui)*(pv - vi);
 
-        if (vi < vf && s > 0)
-            winding++;
-        if (vi > vf && s < 0)
-            winding--;
+        if (vi <= pv)
+        {
+            if (vf > pv && s > -1e-9)
+                winding++;
+        }
+        else
+        {
+            if (vf <= pv && s < 1e-9)
+                winding--;
+        }
     }
 
     return winding != 0;
@@ -104,14 +118,11 @@ G4double G4HalfTrim::ImplicitFunction(const G4ThreeVector &p) const
 
 EInside G4HalfTrim::Inside(const G4ThreeVector &p) const
 {
-    if (cachedSurface_->Inside(p) != kSurface)
-    {
-        return cachedSurface_->Inside(p);
-    }
+    EInside insideState = cachedSurface_->Inside(p);
 
-    if (WithinTrim(p)) return kSurface;
+    if (insideState != kSurface) return insideState;
 
-    return kOutside;
+    return WithinTrim(p) ? kSurface : kOutside;
 }
 
 std::vector<G4ThreeVector> G4HalfTrim::RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const
