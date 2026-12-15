@@ -13,10 +13,11 @@ class G4HalfConvexSolid : public G4HalfSurface
 
     G4SurfaceMeshCGAL* cachedMesh_;
 
-protected:
     void GetHits(const std::vector<G4HalfSurface*>& surfaces, const G4ThreeVector &p, const G4ThreeVector &v, std::vector<G4ThreeVector>& hits) const;
 
+
 public:
+    G4HalfConvexSolid();
     G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces);
     G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
                             const std::vector<G4HalfSurface*>& subtractionSurfaces);

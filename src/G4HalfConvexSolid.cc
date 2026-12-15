@@ -5,9 +5,11 @@
 #include "G4VGraphicsScene.hh"
 #include "G4VoxelLimits.hh"
 
+G4HalfConvexSolid::G4HalfConvexSolid(): cachedMesh_(nullptr)
+{}
 
 G4HalfConvexSolid::G4HalfConvexSolid(const std::vector<G4HalfSurface*>& intersectionSurfaces,
-                                                 const std::vector<G4HalfSurface*>& subtractionSurfaces)
+                                     const std::vector<G4HalfSurface*>& subtractionSurfaces)
                                                      :  intersectionSurfaces_(intersectionSurfaces),
                                                         subtractionSurfaces_(subtractionSurfaces),
                                                         cachedMesh_(nullptr)
