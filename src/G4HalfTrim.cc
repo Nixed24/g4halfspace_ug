@@ -159,14 +159,36 @@ std::vector<G4ThreeVector> G4HalfTrim::RayIntersection(const G4ThreeVector &p, c
         [this](const G4ThreeVector &intersection)
         {
             return !WithinTrim(intersection);
-        }), intersections.end());
+        }), intersections.end()); // Remove intersections not in the trim
+
+    intersections.erase(std::remove_if(
+        intersections.begin(), intersections.end(),
+        [&vUnit, &p](const G4ThreeVector &a)
+        {
+            return (a - p).dot(vUnit) < -1e-9;
+        }), intersections.end()); // Keep only forward rays
+
+    std::sort(intersections.begin(), intersections.end(),
+        [&p](const G4ThreeVector& a, const G4ThreeVector& b)
+        {
+            const G4double da = (p - a).mag();
+            const G4double db = (p - b).mag();
+
+            return da < db;
+        }); // Closest intersections first
 
     return intersections;
 }
 
 G4double G4HalfTrim::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVector &v) const
 {
-    return cachedSurface_->DistanceToSurface(p, v);
+    if (v.mag() == 0)
+        throw std::invalid_argument("G4HalfTrim::DistanceToSurface : Cannot pass 0 magnitude unit vector");
+    const G4ThreeVector vUnit = v.unit();
+
+    const std::vector<G4ThreeVector> intersections = cachedSurface_->RayIntersection(p, vUnit);
+
+    return (intersections[0] - p).dot(vUnit);
 }
 
 G4ThreeVector G4HalfTrim::ClosestSurfacePoint(const G4ThreeVector &p) const
