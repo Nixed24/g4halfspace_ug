@@ -41,7 +41,8 @@ std::vector<TrimCurve> G4HalfTrim::GetTrimCurves() const
 
         curve.type = Geom2dAdaptor_Curve(pCurve, lowerT, upperT).GetType();
 
-        gp_Pnt2d upper, lower;
+        gp_Pnt2d lower = pCurve->Value(lowerT);
+        gp_Pnt2d upper = pCurve->Value(upperT);
         if (edge.Orientation() == TopAbs_REVERSED) std::swap(upper,lower);
         curve.startUV = lower;
         curve.endUV = upper;
@@ -124,6 +125,11 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
     return winding != 0;
 }
 
+const TopoDS_Face &G4HalfTrim::GetFace() const
+{
+    return face_;
+}
+
 G4double G4HalfTrim::ImplicitFunction(const G4ThreeVector &p) const
 {
     return cachedSurface_->ImplicitFunction(p);
@@ -179,7 +185,8 @@ G4double G4HalfTrim::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVect
         throw std::invalid_argument("G4HalfTrim::DistanceToSurface : Cannot pass 0 magnitude unit vector");
     const G4ThreeVector vUnit = v.unit();
 
-    const std::vector<G4ThreeVector> intersections = cachedSurface_->RayIntersection(p, vUnit);
+    const std::vector<G4ThreeVector> intersections = RayIntersection(p, vUnit);
+    
     if (intersections.empty()) return kInfinity;
 
     return (intersections[0] - p).dot(vUnit);
@@ -187,7 +194,7 @@ G4double G4HalfTrim::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVect
 
 G4ThreeVector G4HalfTrim::ClosestSurfacePoint(const G4ThreeVector &p) const
 {
-    const G4ThreeVector q = cachedSurface_->ClosestSurfacePoint(p);
+    G4ThreeVector q = cachedSurface_->ClosestSurfacePoint(p);
     if (WithinTrim(q)) return q;
 
     G4ThreeVector best;
@@ -251,5 +258,5 @@ std::ostream &G4HalfTrim::StreamInfo(std::ostream &os) const
 
 G4SurfaceMeshCGAL* G4HalfTrim::GetSurfaceMesh()
 {
-    return cachedSurface_->GetSurfaceMesh();
+    return G4HalfTrimUtils::ConvertToSurfaceMesh({face_}, 0.1, 0.5);
 }
