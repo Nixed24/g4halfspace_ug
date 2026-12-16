@@ -5,6 +5,7 @@
 #include <BRepClass_FaceClassifier.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepAdaptor_Curve.hxx>
+#include <BRepAdaptor_Curve2d.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <GeomAbs_CurveType.hxx>
 #include <Geom2d_Curve.hxx>
@@ -36,25 +37,17 @@ std::vector<TrimCurve> G4HalfTrim::GetTrimCurves() const
         G4double lowerT, upperT;
 
         const Handle(Geom2d_Curve) pCurve = BRep_Tool::CurveOnSurface(edge, face_, lowerT, upperT);
-
         if (pCurve.IsNull()) continue;
 
-        BRepAdaptor_Curve adaptor(edge);
-        curve.type = adaptor.GetType();
+        curve.type = Geom2dAdaptor_Curve(pCurve, lowerT, upperT).GetType();
 
         gp_Pnt2d upper, lower;
         if (edge.Orientation() == TopAbs_REVERSED) std::swap(upper,lower);
         curve.startUV = lower;
         curve.endUV = upper;
 
-        for (TopExp_Explorer vertexExp(face_, TopAbs_VERTEX); vertexExp.More(); vertexExp.Next())
-        {
-            const TopoDS_Vertex vFirst = TopExp::FirstVertex(edge, true);
-            const TopoDS_Vertex vLast = TopExp::LastVertex(edge, true);
-
-            curve.startXYZ = BRep_Tool::Pnt(vFirst);
-            curve.startXYZ = BRep_Tool::Pnt(vLast);
-        }
+        curve.startXYZ = BRep_Tool::Pnt(TopExp::FirstVertex(edge, true));
+        curve.endXYZ = BRep_Tool::Pnt(TopExp::LastVertex(edge, true));
 
         trimCurves.push_back(curve);
     }
@@ -187,6 +180,7 @@ G4double G4HalfTrim::DistanceToSurface(const G4ThreeVector &p, const G4ThreeVect
     const G4ThreeVector vUnit = v.unit();
 
     const std::vector<G4ThreeVector> intersections = cachedSurface_->RayIntersection(p, vUnit);
+    if (intersections.empty()) return kInfinity;
 
     return (intersections[0] - p).dot(vUnit);
 }
@@ -196,7 +190,8 @@ G4ThreeVector G4HalfTrim::ClosestSurfacePoint(const G4ThreeVector &p) const
     const G4ThreeVector q = cachedSurface_->ClosestSurfacePoint(p);
     if (WithinTrim(q)) return q;
 
-    G4ThreeVector best{kInfinity, kInfinity, kInfinity};
+    G4ThreeVector best;
+    G4double bestT = kInfinity;
 
     for (const auto &curve : trimCurvesUV_)
     {
@@ -206,14 +201,18 @@ G4ThreeVector G4HalfTrim::ClosestSurfacePoint(const G4ThreeVector &p) const
         {
             case GeomAbs_Line:
                 candidatePoint = G4HalfTrimUtils::ClosestPointToLineSegment(curve, q);
+                break;
             default:
                 throw std::logic_error("Unsupported curve type!");
         }
 
-        const G4double t = (q - p).mag();
-        const G4double bestT = (best - p).mag();
+        const G4double t = (candidatePoint - p).mag();
 
-        if (t > bestT) best = candidatePoint;
+        if (t < bestT)
+        {
+            best = candidatePoint;
+            bestT = t;
+        }
     }
 
     return best;
