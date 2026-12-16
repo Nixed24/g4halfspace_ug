@@ -1,8 +1,10 @@
 #ifndef G4_HALF_TRIM_HH
 #define G4_HALF_TRIM_HH
 
+
 #include "G4HalfSurface.hh"
 
+#include <BRepAdaptor_Surface.hxx>
 #include <Geom2d_Curve.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
@@ -20,7 +22,7 @@ struct TrimCurve
 class G4HalfTrim : public G4HalfSurface
 {
     TopoDS_Face face_;
-    G4String surfaceTypeName_;
+    GeomAbs_SurfaceType surfaceType_;
     std::vector<TopoDS_Wire> wireList_;
     std::vector<TopoDS_Edge> edgeList_;
     std::vector<TrimCurve> trimCurvesUV_;

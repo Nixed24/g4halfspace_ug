@@ -3,7 +3,8 @@
 
 #include <BRep_Tool.hxx>
 #include <BRepClass_FaceClassifier.hxx>
-#include <TopAbs_State.hxx>
+#include <BRepAdaptor_Surface.hxx>
+#include <GeomAbs_SurfaceType.hxx>
 #include <TopoDS.hxx>
 #include <TopExp_Explorer.hxx>
 
@@ -46,11 +47,11 @@ std::vector<TrimCurve> G4HalfTrim::GetTrimCurves() const
 
 G4HalfSurface* G4HalfTrim::GetHalfSurface() const
 {
-    if (surfaceTypeName_ == "Geom_Plane")
+    if (surfaceType_ == GeomAbs_Plane)
     {
         return G4HalfTrimUtils::ConvertToHalfPlane(face_);
     }
-    if (surfaceTypeName_ == "Geom_SphericalSurface")
+    if (surfaceType_ == GeomAbs_Sphere)
     {
         return G4HalfTrimUtils::ConvertToHalfSphere(face_);
     }
@@ -60,7 +61,9 @@ G4HalfSurface* G4HalfTrim::GetHalfSurface() const
 
 G4HalfTrim::G4HalfTrim(const TopoDS_Face& face) : face_(face)
 {
-    surfaceTypeName_ = BRep_Tool::Surface(face_)->DynamicType()->Name();
+    const BRepAdaptor_Surface adaptor(face_);
+
+    surfaceType_ = adaptor.GetType();
     AssignWiresAndEdges(face);
     trimCurvesUV_ = GetTrimCurves();
     cachedSurface_ = GetHalfSurface();
@@ -78,7 +81,7 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
     const Handle(Geom_Surface) surface = BRep_Tool::Surface(face_);
     Handle(Geom_Plane) uvFace;
 
-    if (surfaceTypeName_ == "Geom_Plane")
+    if (surfaceType_ == GeomAbs_Plane)
         uvFace = Handle(Geom_Plane)::DownCast(surface);
     else
         throw std::domain_error("Unsupported surface type");
