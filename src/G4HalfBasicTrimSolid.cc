@@ -23,7 +23,7 @@ G4int G4HalfBasicTrimSolid::CountCrossings(const G4ThreeVector& p) const
         const std::vector<G4ThreeVector> intersections = surface->RayIntersection(p, vUnit);
         for (const auto &hit : intersections)
         {
-            const G4double t = (p - hit).dot(vUnit);
+            const G4double t = (hit - p).dot(vUnit);
             if (t > 0) ts.push_back(t);
         }
     }
@@ -118,6 +118,8 @@ G4ThreeVector G4HalfBasicTrimSolid::SurfaceNormal(const G4ThreeVector &p) const
 
 G4HalfBasicTrimSolid *G4HalfBasicTrimSolid::CopyTransform(const G4AffineTransform &t) const
 {
+    throw std::logic_error("Copy transform currently unsupported.");
+#if 0
     std::vector<G4HalfTrim*> trims;
 
     for (const auto &ts : trimSurfaces_)
@@ -127,6 +129,7 @@ G4HalfBasicTrimSolid *G4HalfBasicTrimSolid::CopyTransform(const G4AffineTransfor
     }
 
     return new G4HalfBasicTrimSolid(trims);
+#endif
 }
 
 void G4HalfBasicTrimSolid::Transform(const G4AffineTransform &t)
@@ -135,4 +138,16 @@ void G4HalfBasicTrimSolid::Transform(const G4AffineTransform &t)
     {
         ts->Transform(t);
     }
+}
+
+std::ostream& G4HalfBasicTrimSolid::StreamInfo(std::ostream &os) const
+{
+    os << "G4HalfBasicTrimSolid" << G4endl;
+
+    return os;
+}
+
+G4SurfaceMeshCGAL *G4HalfBasicTrimSolid::GetSurfaceMesh()
+{
+
 }
