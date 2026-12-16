@@ -112,6 +112,9 @@ G4HalfSolid *G4HalfTrimUtils::ConvertToHalfSolid(const TopoDS_Shape &loadedShape
 
 G4ThreeVector G4HalfTrimUtils::ClosestPointToLineSegment(const TrimCurve &curve, const G4ThreeVector &p)
 {
+    if (curve.type != GeomAbs_Line)
+        throw std::invalid_argument("G4HalfTrimUtils::ClosestPointToLineSegment : Passed curve must be straight line segement.");
+
     const G4ThreeVector a{curve.startXYZ.X(), curve.startXYZ.Y(), curve.startXYZ.Z()};
     const G4ThreeVector b{curve.endXYZ.X(), curve.endXYZ.Y(), curve.endXYZ.Z()};
     const G4ThreeVector d = b - a;
