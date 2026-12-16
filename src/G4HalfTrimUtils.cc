@@ -15,8 +15,14 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 
+#include <BRep_Builder.hxx>
+#include <TopoDS_Compound.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
 #include <Poly_Triangulation.hxx>
-
+#include <TopLoc_Location.hxx>
+#include <array>
+#include <map>
+#include <cmath>
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
 {
@@ -124,4 +130,59 @@ G4ThreeVector G4HalfTrimUtils::ClosestPointToLineSegment(const TrimCurve &curve,
     t = std::min(1.0, std::max(0.0, t));
 
     return a + t*(b - a);
+}
+
+// Claude generated
+G4SurfaceMeshCGAL* G4HalfTrimUtils::ConvertToSurfaceMesh(const std::vector<TopoDS_Face>& faces,
+                                                         G4double linDeflection,
+                                                         G4double angDeflection)
+{
+    TopoDS_Compound compound;
+    BRep_Builder builder;
+    builder.MakeCompound(compound);
+    for (const auto& f : faces) builder.Add(compound, f);        // keeps each face's orientation
+
+    BRepMesh_IncrementalMesh mesher(compound, linDeflection, /*isRelative*/ false,
+                                    angDeflection, /*parallel*/ true);
+    if (!mesher.IsDone()) throw std::runtime_error("ConvertToSurfaceMesh: meshing failed");
+
+    std::vector<std::array<double,3>> points;
+    std::vector<std::array<int,3>>    triangles;
+    std::map<std::array<long long,3>, int> weld;                 // merge coincident nodes
+    const double q = 1e-6;                                       // mm
+
+    auto addPoint = [&](const gp_Pnt& p)
+    {
+        const std::array<long long,3> key{std::llround(p.X()/q), std::llround(p.Y()/q), std::llround(p.Z()/q)};
+        const auto [it, inserted] = weld.try_emplace(key, static_cast<int>(points.size()));
+        if (inserted) points.push_back({p.X(), p.Y(), p.Z()});
+        return it->second;
+    };
+
+    for (const auto& face : faces)
+    {
+        TopLoc_Location loc;
+        const Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
+        if (tri.IsNull()) { G4cout << "ConvertToSurfaceMesh: face has no triangulation" << G4endl; continue; }
+
+        const gp_Trsf trsf = loc.Transformation();               // nodes are stored in the face's local frame
+        std::vector<int> id(tri->NbNodes() + 1);
+        for (int i = 1; i <= tri->NbNodes(); ++i)
+            id[i] = addPoint(tri->Node(i).Transformed(trsf));
+
+        const bool flip = (face.Orientation() == TopAbs_REVERSED);   // keep outward winding
+        for (int i = 1; i <= tri->NbTriangles(); ++i)
+        {
+            int a, b, c;
+            tri->Triangle(i).Get(a, b, c);
+            if (flip) std::swap(b, c);
+            if (id[a] == id[b] || id[b] == id[c] || id[a] == id[c]) continue;   // collapsed by the weld
+            triangles.push_back({id[a], id[b], id[c]});
+        }
+    }
+
+    auto* mesh = new G4SurfaceMeshCGAL();
+    for (const auto& p : points)    mesh->AddVertex(p[0], p[1], p[2]);
+    for (const auto& t : triangles) mesh->AddFace(t[0], t[1], t[2]);
+    return mesh;
 }

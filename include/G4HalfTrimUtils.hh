@@ -19,6 +19,11 @@ namespace G4HalfTrimUtils
     G4ThreeVector ClosestPointToLineSegment(const TrimCurve& curve, const G4ThreeVector& p);
 
     G4HalfSolid* ConvertToHalfSolid(const TopoDS_Shape& loadedShape);
+
+    G4SurfaceMeshCGAL* ConvertToSurfaceMesh(const std::vector<TopoDS_Face>& faces,
+                                            G4double linDeflection,
+                                            G4double angDeflection);
+
 }
 
 #endif
