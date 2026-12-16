@@ -1,4 +1,5 @@
 #include "G4HalfBasicTrimSolid.hh"
+#include "G4HalfTrimUtils.hh"
 
 G4HalfBasicTrimSolid::G4HalfBasicTrimSolid() {}
 
@@ -14,7 +15,8 @@ G4HalfBasicTrimSolid::~G4HalfBasicTrimSolid()
 
 G4int G4HalfBasicTrimSolid::CountCrossings(const G4ThreeVector& p) const
 {
-    const G4ThreeVector v{1, 2, 3};
+    // Choose the vector in a smarter way later
+    const G4ThreeVector v{1, 0, 0};
     const G4ThreeVector vUnit = v.unit();
     std::vector<G4double> ts;
 
@@ -101,19 +103,29 @@ G4double G4HalfBasicTrimSolid::SignedDistance(const G4ThreeVector &p) const
 {
     const G4ThreeVector q = ClosestSurfacePoint(p);
 
-    return (p - q).mag();
+    return Inside(p) == kInside ? (p - q).mag() : -(p - q).mag();
 }
 
 G4ThreeVector G4HalfBasicTrimSolid::SurfaceNormal(const G4ThreeVector &p) const
 {
-    const G4ThreeVector q = ClosestSurfacePoint(p);
+    const G4HalfTrim* nearest = nullptr;
+    G4double best = kInfinity;
 
     for (const auto &ts : trimSurfaces_)
     {
-        if (ts->Inside(q) == kSurface) return ts->SurfaceNormal(p);
+        const G4double t = (ts->ClosestSurfacePoint(p) - p).mag();
+
+        if (t < best)
+        {
+            best = t;
+            nearest = ts;
+        }
     }
 
-    throw std::logic_error("G4HalfBasicTrimSolid::SurfaceNormal - Could not determine normal.");
+    if (!nearest)
+        throw std::logic_error("G4HalfBasicTrimSolid::SurfaceNormal : Could not find suitable face for normal calculation.");
+
+    return nearest->SurfaceNormal(p);
 }
 
 G4HalfBasicTrimSolid *G4HalfBasicTrimSolid::CopyTransform(const G4AffineTransform &t) const
@@ -147,7 +159,11 @@ std::ostream& G4HalfBasicTrimSolid::StreamInfo(std::ostream &os) const
     return os;
 }
 
-G4SurfaceMeshCGAL *G4HalfBasicTrimSolid::GetSurfaceMesh()
+// Claude generated
+G4SurfaceMeshCGAL* G4HalfBasicTrimSolid::GetSurfaceMesh()
 {
-
+    std::vector<TopoDS_Face> faces;
+    for (const auto* ts : trimSurfaces_) faces.push_back(ts->GetFace());
+    return G4HalfTrimUtils::ConvertToSurfaceMesh(faces, 0.1, 0.5);
 }
+
