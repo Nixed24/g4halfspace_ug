@@ -59,6 +59,7 @@ std::vector<G4ThreeVector> G4HalfBasicTrimSolid::RayIntersection(const G4ThreeVe
 
     for (const auto &ts : trimSurfaces_)
     {
+        // This should already reject backward rays
         const std::vector<G4ThreeVector> &i = ts->RayIntersection(p, vUnit);
 
         intersections.insert(intersections.end(), i.begin(), i.end());
@@ -76,3 +77,62 @@ std::vector<G4ThreeVector> G4HalfBasicTrimSolid::RayIntersection(const G4ThreeVe
     return intersections;
 }
 
+G4ThreeVector G4HalfBasicTrimSolid::ClosestSurfacePoint(const G4ThreeVector &p) const
+{
+    G4double bestDistance{kInfinity};
+    G4ThreeVector best;
+
+    for (const auto &ts : trimSurfaces_)
+    {
+        const G4ThreeVector candidatePoint = ts->ClosestSurfacePoint(p);
+        const G4double candidateDistance = (p - candidatePoint).mag();
+
+        if (candidateDistance < bestDistance)
+        {
+            bestDistance = candidateDistance;
+            best = candidatePoint;
+        }
+    }
+
+    return best;
+}
+
+G4double G4HalfBasicTrimSolid::SignedDistance(const G4ThreeVector &p) const
+{
+    const G4ThreeVector q = ClosestSurfacePoint(p);
+
+    return (p - q).mag();
+}
+
+G4ThreeVector G4HalfBasicTrimSolid::SurfaceNormal(const G4ThreeVector &p) const
+{
+    const G4ThreeVector q = ClosestSurfacePoint(p);
+
+    for (const auto &ts : trimSurfaces_)
+    {
+        if (ts->Inside(q) == kSurface) return ts->SurfaceNormal(p);
+    }
+
+    throw std::logic_error("G4HalfBasicTrimSolid::SurfaceNormal - Could not determine normal.");
+}
+
+G4HalfBasicTrimSolid *G4HalfBasicTrimSolid::CopyTransform(const G4AffineTransform &t) const
+{
+    std::vector<G4HalfTrim*> trims;
+
+    for (const auto &ts : trimSurfaces_)
+    {
+        G4HalfTrim* transformedSurface = ts->CopyTransform(t);
+        trims.push_back(transformedSurface); // Will not work for now
+    }
+
+    return new G4HalfBasicTrimSolid(trims);
+}
+
+void G4HalfBasicTrimSolid::Transform(const G4AffineTransform &t)
+{
+    for (const auto &ts : trimSurfaces_)
+    {
+        ts->Transform(t);
+    }
+}
