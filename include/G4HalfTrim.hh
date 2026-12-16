@@ -5,18 +5,17 @@
 #include "G4HalfSurface.hh"
 
 #include <BRepAdaptor_Surface.hxx>
-#include <Geom2d_Curve.hxx>
 #include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Wire.hxx>
 
 struct TrimCurve
 {
-    Handle_Geom2d_Curve pCurve;
-    G4double lowerT;
-    G4double upperT;
+    GeomAbs_CurveType type{GeomAbs_OtherCurve};
     gp_Pnt2d startUV;
     gp_Pnt2d endUV;
+    gp_Pnt startXYZ;
+    gp_Pnt endXYZ;
 };
 
 class G4HalfTrim : public G4HalfSurface
