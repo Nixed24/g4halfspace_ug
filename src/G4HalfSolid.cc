@@ -48,6 +48,19 @@ G4double G4HalfSolid::SignedDistance(const G4ThreeVector &p) const
     return distance;
 }
 
+EInside G4HalfSolid::Inside(const G4ThreeVector &p) const
+{
+    for (const auto &component : convexSolids_)
+    {
+        const EInside state = component->Inside(p);
+
+        if (state == kSurface) return kSurface;
+        if (state == kInside) return kInside;
+    }
+
+    return kOutside;
+}
+
 std::vector<G4ThreeVector> G4HalfSolid::RayIntersection(const G4ThreeVector &p, const G4ThreeVector &v) const
 {
     if (v.mag() == 0) throw std::logic_error("Cannot pass zero magnitude unit vector");
@@ -60,6 +73,10 @@ std::vector<G4ThreeVector> G4HalfSolid::RayIntersection(const G4ThreeVector &p, 
         const std::vector<G4ThreeVector> componentIntersections = solid->RayIntersection(p, vUnit);
         intersections.insert(intersections.end(), componentIntersections.begin(), componentIntersections.end());
     }
+
+    std::sort(intersections.begin(), intersections.end(),
+              [&p](const G4ThreeVector& a, const G4ThreeVector& b)
+              { return (a - p).mag2() < (b - p).mag2(); });
 
     return intersections;
 }
@@ -76,13 +93,10 @@ G4double G4HalfSolid::DistanceToIn(const G4ThreeVector& p, const G4ThreeVector& 
 
     for (auto &hit : hits)
     {
-        const G4ThreeVector before = hit - vUnit*kCarTolerance*2;
-        const G4ThreeVector after = hit + vUnit*kCarTolerance*2;
+        const G4ThreeVector before = hit - vUnit*1e-7*2;
+        const G4ThreeVector after = hit + vUnit*1e-7*2;
 
-        const G4double beforeValue = ImplicitFunction(before);
-        const G4double afterValue = ImplicitFunction(after);
-
-        if (beforeValue > 0 && afterValue < 0.0)
+        if (Inside(before) == kOutside  && Inside(after) == kInside)
             return (hit - p).mag();
     }
 
@@ -103,16 +117,13 @@ G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4ThreeVector&
 
     for (auto &hit : hits)
     {
-        const G4ThreeVector before = hit - vUnit*kCarTolerance*2;
-        const G4ThreeVector after = hit + vUnit*kCarTolerance*2;
+        const G4ThreeVector before = hit - vUnit*1e-7*2;
+        const G4ThreeVector after = hit + vUnit*1e-7*2;
 
-        const G4double beforeValue = ImplicitFunction(before);
-        const G4double afterValue = ImplicitFunction(after);
-
-        if (beforeValue < 0.0 && afterValue > 0.0)
+        if (Inside(before) == kInside  && Inside(after) == kOutside)
         {
 
-            if (calcNorm && n != nullptr)
+            if (calcNorm && n && validNorm)
             {
                 G4bool valid = false;
                 for (const auto &s : convexSolids_)

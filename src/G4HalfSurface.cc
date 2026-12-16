@@ -17,21 +17,22 @@ G4double G4HalfSurface::DistanceToSurface(const G4ThreeVector &p, const G4ThreeV
 
     G4ThreeVector vUnit = v.unit();
 
-    const std::vector<G4ThreeVector> intersections = this->RayIntersection(p, v);
+    const std::vector<G4ThreeVector> intersections = this->RayIntersection(p, vUnit);
 
     if (intersections.empty()) return kInfinity;
 
     std::vector<G4double> distances;
+    G4double best = kInfinity;
 
     for (const auto &intersection : intersections)
     {
         const G4double distance = (intersection - p).dot(v);
         if (distance < -1e-9) continue;
 
-        distances.push_back(distance);
+        best = std::min(best, std::max(distance, 0.0));
     }
 
-    return *std::min_element(distances.begin(), distances.end());
+    return best;
 }
 
 std::ostream& G4HalfSurface::StreamInfo(std::ostream& os) const

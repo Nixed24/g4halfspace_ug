@@ -23,7 +23,7 @@ public:
     G4double ImplicitFunction(const G4ThreeVector&) const override;
     G4double SignedDistance(const G4ThreeVector &p) const override;
 
-    EInside Inside(const G4ThreeVector &p) const override {return G4HalfSurface::Inside(p);}
+    EInside Inside(const G4ThreeVector &p) const override;
 
     std::vector<G4ThreeVector> RayIntersection(const G4ThreeVector& p, const G4ThreeVector &v) const override;
 
