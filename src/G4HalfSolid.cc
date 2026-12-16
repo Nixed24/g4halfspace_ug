@@ -93,8 +93,8 @@ G4double G4HalfSolid::DistanceToIn(const G4ThreeVector& p, const G4ThreeVector& 
 
     for (auto &hit : hits)
     {
-        const G4ThreeVector before = hit - vUnit*kCarTolerance*2;
-        const G4ThreeVector after = hit + vUnit*kCarTolerance*2;
+        const G4ThreeVector before = hit - vUnit*1e-7*2;
+        const G4ThreeVector after = hit + vUnit*1e-7*2;
 
         if (Inside(before) == kOutside  && Inside(after) == kInside)
             return (hit - p).mag();
@@ -117,13 +117,13 @@ G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4ThreeVector&
 
     for (auto &hit : hits)
     {
-        const G4ThreeVector before = hit - vUnit*kCarTolerance*2;
-        const G4ThreeVector after = hit + vUnit*kCarTolerance*2;
+        const G4ThreeVector before = hit - vUnit*1e-7*2;
+        const G4ThreeVector after = hit + vUnit*1e-7*2;
 
         if (Inside(before) == kInside  && Inside(after) == kOutside)
         {
 
-            if (calcNorm && n != nullptr)
+            if (calcNorm && n && validNorm)
             {
                 G4bool valid = false;
                 for (const auto &s : convexSolids_)
