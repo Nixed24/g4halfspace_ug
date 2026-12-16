@@ -120,7 +120,7 @@ G4double G4HalfSolid::DistanceToOut(const G4ThreeVector& p, const G4ThreeVector&
         const G4ThreeVector before = hit - vUnit*kCarTolerance*2;
         const G4ThreeVector after = hit + vUnit*kCarTolerance*2;
 
-        if (Inside(before) == kOutside  && Inside(after) == kInside)
+        if (Inside(before) == kInside  && Inside(after) == kOutside)
         {
 
             if (calcNorm && n != nullptr)
