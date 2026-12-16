@@ -34,6 +34,7 @@ class G4HalfTrim : public G4HalfSurface
 
 public:
     G4HalfTrim(const TopoDS_Face& face);
+    const TopoDS_Face& GetFace() const;
 
     G4bool WithinTrim(const G4ThreeVector &p) const;
 
