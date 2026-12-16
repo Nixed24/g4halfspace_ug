@@ -15,11 +15,7 @@
 #include <TopExp_Explorer.hxx>
 #include <TopoDS.hxx>
 
-#include <BRepMesh_IncrementalMesh.hxx>
 #include <Poly_Triangulation.hxx>
-#include <TopLoc_Location.hxx>
-#include <map>
-#include <array>
 
 
 G4HalfSurface *G4HalfTrimUtils::ConvertToHalfPlane(const TopoDS_Face& face)
@@ -112,4 +108,17 @@ G4HalfSolid *G4HalfTrimUtils::ConvertToHalfSolid(const TopoDS_Shape &loadedShape
     auto* solid = new G4HalfSolid(convexSolids, "SolidOfG4HalfTrims");
 
     return solid;
+}
+
+G4ThreeVector G4HalfTrimUtils::ClosestPointToLineSegment(const TrimCurve &curve, const G4ThreeVector &p)
+{
+    const G4ThreeVector a{curve.startXYZ.X(), curve.startXYZ.Y(), curve.startXYZ.Z()};
+    const G4ThreeVector b{curve.endXYZ.X(), curve.endXYZ.Y(), curve.endXYZ.Z()};
+    const G4ThreeVector d = b - a;
+    const G4double dMag2 = (b - a).mag2();
+
+    G4double t = (p - a).dot(b - a)/dMag2;
+    t = std::min(1.0, std::max(0.0, t));
+
+    return a + t*(b - a);
 }
