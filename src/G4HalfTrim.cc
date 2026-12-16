@@ -111,12 +111,12 @@ G4bool G4HalfTrim::WithinTrim(const G4ThreeVector &p) const
 
         if (vi <= pv)
         {
-            if (vf > pv && s > -1e-9)
+            if (vf > pv && s > 0)
                 winding++;
         }
         else
         {
-            if (vf <= pv && s < 1e-9)
+            if (vf <= pv && s < 0)
                 winding--;
         }
     }
