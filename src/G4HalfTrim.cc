@@ -233,9 +233,9 @@ G4ThreeVector G4HalfTrim::SurfaceNormal(const G4ThreeVector &p) const
     return cachedSurface_->SurfaceNormal(p);
 }
 
-G4HalfSurface *G4HalfTrim::CopyTransform(const G4AffineTransform &t) const
+G4HalfTrim *G4HalfTrim::CopyTransform(const G4AffineTransform &t) const
 {
-    return cachedSurface_->CopyTransform(t);
+    return nullptr;
 }
 
 void G4HalfTrim::Transform(const G4AffineTransform &t)

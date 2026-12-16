@@ -49,7 +49,7 @@ public:
     G4ThreeVector ClosestSurfacePoint(const G4ThreeVector &p) const override;
     G4ThreeVector SurfaceNormal(const G4ThreeVector &p) const override;
 
-    G4HalfSurface *CopyTransform(const G4AffineTransform &t) const override;
+    G4HalfTrim *CopyTransform(const G4AffineTransform &t) const override;
     void Transform(const G4AffineTransform &t) override;
 
     std::ostream &StreamInfo(std::ostream &os) const override;
