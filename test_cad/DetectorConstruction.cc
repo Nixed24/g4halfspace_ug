@@ -1,6 +1,7 @@
 #include "DetectorConstruction.hh"
 
 #include "G4Box.hh"
+#include "G4CADConcaveSplitter.hh"
 #include "G4ios.hh"
 #include "G4NistManager.hh"
 #include "G4LogicalVolume.hh"
@@ -10,7 +11,8 @@
 #include "G4CADLoader.hh"
 #include "G4CADTopology.hh"
 #include "G4CADPlaneResolver.hh"
-#include "G4HalfIntersectionSolid.hh" // Resolving CGAL and OpenCASCADE naming conflicts
+#include "G4HalfUnionSolid.hh"
+#include "G4HalfIntersectionSolid.hh"
 
 DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
     : fCADFilename(cadFilename)
@@ -19,16 +21,12 @@ DetectorConstruction::DetectorConstruction(const G4String& cadFilename)
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   const TopoDS_Shape cadShape = G4CADLoader().Load(fCADFilename);
-    std::vector<G4HalfIntersectionSolid*> solids;
-#if 1
+
+#if 0
   std::size_t topologyNodeCount = 0;
   G4CADTopology(cadShape).Traverse(
       [&topologyNodeCount](const TopoDS_Shape& shape, std::size_t) {
           shape.DumpJson(G4cout);
-          if (shape.ShapeType() == TopAbs_WIRE)
-          {
-              G4cout << G4endl << "wire orientation: " << shape.Orientation() << G4endl;
-          }
           G4cout << G4endl << G4endl;
         ++topologyNodeCount;
       },
@@ -36,22 +34,36 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   G4cout << "Loaded CAD topology with " << topologyNodeCount << " nodes"
          << G4endl;
 #endif
+    G4HalfUnionSolid* loaded_cad_solid;
+    std::vector<G4HalfIntersectionSolid*> subsolids;
     G4CADTopology(cadShape).Traverse(
-        [&solids](const TopoDS_Shape& shape, std::size_t) {
+
+        [&subsolids, &loaded_cad_solid](const TopoDS_Shape& shape, std::size_t) {
             if (shape.ShapeType() == TopAbs_SOLID) // solids
             {
-                auto* new_solid = new G4HalfIntersectionSolid();
-                std::vector<G4HalfPlane> plane_vec = G4CADPlaneResolver::MakeConvexPolyhedron(shape);
-                for (auto& plane : plane_vec)
+                NCollection_List<TopoDS_Shape> convex_solids = G4CADConcaveSplitter::DecomposeSolid(shape);
+                G4cout<<"subsolids: "<< convex_solids.Size() << G4endl;
+                for (std::size_t i = 0; i < convex_solids.Length(); ++i)
                 {
-                    G4HalfSurface* new_plane = new G4HalfPlane(plane);
-                    new_solid->AddIntersectionSurface(new_plane);
+                    subsolids.push_back(new G4HalfIntersectionSolid());
                 }
-                solids.push_back(new_solid);
+                int counter = 0;
+                for (auto& solid : convex_solids)
+                {
+                    // When adding surface types beyond planes, make a class like G4CADConvexResolver
+                    auto cur_solid = G4CADPlaneResolver::MakeConvexPolyhedron(solid);
+                    for (auto & plane : cur_solid)
+                    {
+                        subsolids[counter]->AddIntersectionSurface(new G4HalfPlane(plane));
+                    }
+                    loaded_cad_solid->AddUnionSolid(subsolids[counter]);
+                    counter++;
+                }
             }
         },
+
         1);
-    std::cout<< "Number of solids in cadShape: " << solids.size() << std::endl;
+    std::cout<< "Number of solids in cadShape: " << subsolids.size() << std::endl;
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* world_mat = nist->FindOrBuildMaterial("G4_Galactic");
 
@@ -62,9 +74,9 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
-  auto* placeholderSolid = solids[0];
+  auto* placeholderSolid = new G4HalfUnionSolid();
   auto* placeholderLogical = new G4LogicalVolume(
-      placeholderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
+     loaded_cad_solid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,
                     "CADPlaceholder", worldLogical, false, 0);
 

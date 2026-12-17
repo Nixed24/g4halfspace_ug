@@ -4,13 +4,13 @@
 
 #include "G4CADPlaneResolver.hh"
 #include "G4CADTopology.hh"
-#include "BRep_Tool.hxx"
-#include "BRep_TFace.hxx"
-#include "TopoDS.hxx"
-#include "TopoDS_Face.hxx"
-#include "Geom_Surface.hxx"
-#include "Geom_ElementarySurface.hxx"
-#include "Geom_Plane.hxx"
+#include <BRep_Tool.hxx>
+#include <BRep_TFace.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <Geom_Surface.hxx>
+#include <Geom_ElementarySurface.hxx>
+#include <Geom_Plane.hxx>
 
 NCollection_List<TopoDS_Shape> G4CADPlaneResolver::GetSurfaces(const TopoDS_Shape& solid_shape)
 {
@@ -30,20 +30,8 @@ NCollection_List<TopoDS_Shape> G4CADPlaneResolver::GetSurfaces(const TopoDS_Shap
 
 G4HalfPlane G4CADPlaneResolver::GetPlane(const TopoDS_Shape& face_shape, G4ThreeVector& p_0_buffer)
 {
-#if 0
-    occ::handle<BRep_TFace> brep_face_obj = occ::handle<BRep_TFace>::DownCast(face_shape.TShape());
-    if (brep_face_obj.IsNull())
-    {
-        std::cout << "Warning: G4CADPlaneResolver::GetPlane() received non-BRep_TFace object. This is not allowed yet." << std::endl;
-        return G4HalfPlane();
-    }
-#endif
     TopoDS_Face top_face = TopoDS::Face(face_shape);
     occ::handle<Geom_Surface> surf_obj = BRep_Tool::Surface(top_face);
-#if 0
-    const occ::handle<Geom_Surface>& surf_member = occ::handle<Geom_Surface>::DownCast(brep_face_obj.Surface());
-    occ::handle<Geom_Plane>& plane_obj = occ::handle<Geom_Plane>::DownCast(surf_obj);
-#endif
     occ::handle<Geom_Plane> plane_obj = occ::handle<Geom_Plane>::DownCast(surf_obj);
     if (plane_obj.IsNull())
     {
@@ -59,7 +47,6 @@ G4HalfPlane G4CADPlaneResolver::GetPlane(const TopoDS_Shape& face_shape, G4Three
 struct G4CADPlaneResolver::G4CADPlaneDeck
 {
     std::vector<std::pair<G4HalfPlane, G4ThreeVector>> planes_and_points;
-    std::vector<G4ThreeVector> vertex_points;
     void AddPlane(const G4HalfPlane & plane, const G4ThreeVector& p_0)
     {
         planes_and_points.push_back(std::make_pair(plane, p_0));
@@ -100,5 +87,6 @@ std::vector<G4HalfPlane> G4CADPlaneResolver::MakeConvexPolyhedron(const TopoDS_S
     {
         plane_vec.push_back(pair.first);
     }
+    G4cout<<"MCP return"<<G4endl;
     return plane_vec;
 }

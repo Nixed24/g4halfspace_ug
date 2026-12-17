@@ -7,6 +7,7 @@
 #include <G4ThreeVector.hh>
 #include <BRepAlgoAPI_Splitter.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <TopExp_Explorer.hxx>
 #include <gp_Pln.hxx>
 #include "G4CADTopology.hh"
 #include "G4CADConcaveSplitter.hh"
@@ -28,108 +29,90 @@ G4bool G4CADConcaveSplitter::_EdgeIsNewToEFC(const std::vector<G4CADConcaveSplit
 }
 #endif
 
-std::vector<G4CADSurfaceJunction>::iterator G4CADConcaveSplitter::_GetEFCOfEdge(std::vector<G4CADSurfaceJunction>& efc_vec, const TopoDS_Shape& shape)
+std::vector<G4CADSurfaceJunction>::iterator G4CADConcaveSplitter::GetEFCOfEdge(std::vector<G4CADSurfaceJunction>& efc_vec, const TopoDS_Shape& shape)
 {
-    if (efc_vec.empty()) {return {};}
+    if (shape.ShapeType() != TopAbs_EDGE) {G4cout<<"Warning: GetJunctOfEdge called with non-edge object!"<<G4endl; return efc_vec.end();}
+    if (efc_vec.empty()) {return efc_vec.end();}
     for (std::vector<G4CADSurfaceJunction>::iterator it = efc_vec.begin(); it != efc_vec.end(); ++it)
     {
-        if (it->head_edge.IsEqual(shape))
+        if (it->head_edge.IsSame(shape))
         {
+            G4cout<<"found"<<G4endl;
             return it;
         }
     }
-    return {};
+    return efc_vec.end();
 }
 
-void G4CADConcaveSplitter::_PopulateCompanionEdges(std::vector<G4CADSurfaceJunction>& efc_vec)
+void G4CADConcaveSplitter::PopulateCompanionEdges(std::vector<G4CADSurfaceJunction>& junct_vec)
 // We rely on the assumption that adjacent edges in memory will share at least 1 vertex => wont realistically be parallel, which appears to be true
 {
     G4bool first = true;
-    for (auto it = efc_vec.begin(); it != efc_vec.end(); ++it)
+    for (auto it = junct_vec.begin(); it != junct_vec.end(); ++it)
     {
         if (first)
         {
-            auto next_it = std::next(it);
+            const auto next_it = std::next(it);
             it->companion_edge = next_it->head_edge;
             first = false;
             continue;
         }
-        auto prev_it = std::prev(it);
+        const auto prev_it = std::prev(it);
         it->companion_edge = prev_it->head_edge;
     }
-    return;
 }
 
-std::vector<G4CADSurfaceJunction> G4CADConcaveSplitter::_TraverseVisitor(const TopoDS_Shape& shape, std::size_t depth)
+void G4CADConcaveSplitter::ResolveNodeIntoJuncts(const TopoDS_Shape& shape, std::vector<G4CADSurfaceJunction>& junctions, TopoDS_Shape& face_buffer, TopAbs_Orientation& wire_orientation_buffer)
 {
-    // Could refactor this and the struct to make use of pointers, particularly for faces
-    TopoDS_Shape face_buffer;
-    TopAbs_Orientation wire_orientation_buffer;
-    std::vector<G4CADSurfaceJunction> efc_vec;
+    G4cout<<"shape type: "<< shape.ShapeType() <<G4endl;
     if (shape.ShapeType() == TopAbs_FACE)
     {
-        face_buffer = shape;
+        face_buffer = shape.EmptyCopied();
     }
     if (shape.ShapeType() == TopAbs_WIRE)
     {
         wire_orientation_buffer = shape.Orientation();
+        G4cout<<"wire orientation: "<< wire_orientation_buffer <<G4endl;
     }
     if (shape.ShapeType() == TopAbs_EDGE)
     {
-        std::vector<G4CADSurfaceJunction>::iterator cur_ptr = _GetEFCOfEdge(efc_vec, shape);
-        if (cur_ptr == efc_vec.end()) // "null iterator" in a sense
+        std::vector<G4CADSurfaceJunction>::iterator cur_ptr = GetEFCOfEdge(junctions, shape);
+        if (cur_ptr == junctions.end()) // "null iterator" in a sense
         {
-            G4CADSurfaceJunction cur_efc;
-            cur_efc.head_edge = shape;
-            const std::pair<TopoDS_Shape, TopAbs_Orientation> new_pair = {face_buffer, wire_orientation_buffer};
-            cur_efc.adjacent_faces.push_back(new_pair);
-            efc_vec.push_back(cur_efc);
+            G4CADSurfaceJunction cur_junct;
+            cur_junct.head_edge = shape;
+            cur_junct.adjacent_faces.push_back(face_buffer);
+            cur_junct.adjacent_face_orientations.push_back(wire_orientation_buffer);
+            junctions.push_back(cur_junct);
         }
         else
         {
-            const std::pair<TopoDS_Shape, TopAbs_Orientation> new_pair = {face_buffer, wire_orientation_buffer};
-            cur_ptr->adjacent_faces.push_back(new_pair);
-        }
-        if (shape.ShapeType() == TopAbs_VERTEX)
-        {
-            occ::handle<BRep_TVertex> vertex_obj = occ::handle<BRep_TVertex>::DownCast(shape.TShape());
-            cur_ptr->vertex_points.push_back(G4ThreeVector(vertex_obj->Pnt().X(), vertex_obj->Pnt().Y(), vertex_obj->Pnt().Z()));
+            cur_ptr->adjacent_faces.push_back(face_buffer);
+            cur_ptr->adjacent_face_orientations.push_back(wire_orientation_buffer);
         }
     }
-    return efc_vec;
-}
-#if 0
-static G4bool IsConcave(const G4CADSurfaceJunction& junction)
-{
-    if (junction.adjacent_faces.size() != 2)
+    if (shape.ShapeType() == TopAbs_VERTEX)
     {
-        std::cout << "Warning: G4CADConcaveSplitter::IsConcave: weird number of faces (" << junction.adjacent_faces.size() << ") in junction" << std::endl;
-    }
-    std::vector<G4ThreeVector> norms;
-    G4double counter = 0;
-    for (auto& face : junction.adjacent_faces)
-    {
-        TopoDS_Face face_obj = TopoDS::Face(face.first);
-        occ::handle<Geom_Surface> surf_obj = BRep_Tool::Surface(face_obj);
-        occ::handle<Geom_Plane> plane_obj = occ::handle<Geom_Plane>::DownCast(surf_obj);
-        if (plane_obj.IsNull())
+        //std::vector<G4CADSurfaceJunction>::iterator cur_ptr = GetEFCOfEdge(efc_vec, shape); // get efc of edge and you're putting a vertex in genius
+        if (junctions.size() == 0) {throw std::invalid_argument("G4CADConcaveSplitter::TraverseVisitor: vertex with no edge");}
+        const auto cur_junct = (junctions.end() - 1);
+        const occ::handle<BRep_TVertex> vertex_obj = occ::handle<BRep_TVertex>::DownCast(shape.TShape());
+        if (cur_junct->vertex_points.size() < 2)
         {
-            std::cout << "Warning: G4CADConcaveSplitter::IsConcave received non-plane surface, not yet allowed" << std::endl;
+            cur_junct->vertex_points.push_back(G4ThreeVector(vertex_obj->Pnt().X(), vertex_obj->Pnt().Y(), vertex_obj->Pnt().Z()));
         }
-        G4ThreeVector plane_cur_n = {plane_obj->Axis().Direction().X(), plane_obj->Axis().Direction().Y(), plane_obj->Axis().Direction().Z()};
-        if (face.second == TopAbs_REVERSED)
-        {
-            plane_cur_n *= -1;
-        }
-        norms.push_back(plane_cur_n);
     }
-    return {};
 }
-#endif
 
+void G4CADConcaveSplitter::TraverseVisitor(const TopoDS_Shape& shape, std::size_t depth, std::vector<G4CADSurfaceJunction>& juncts, TopoDS_Shape& face_buffer, TopAbs_Orientation& wire_orientation_buffer)
+{
+    ResolveNodeIntoJuncts(shape, juncts, face_buffer, wire_orientation_buffer);
+}
+// there should be a replacement/version of this that takes a Topo solid not a surface juncts representing it
 G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> & junctions, G4CADSurfaceJunction& offending_junction)
 // we use the supporting hyperplane theorem to check for concavity
 {
+    G4cout<<"juncts: " << junctions.size() <<G4endl;
     std::vector<G4ThreeVector> norms;
     for (auto& junction : junctions)
     {
@@ -137,11 +120,21 @@ G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> &
         {
             std::cout << "Warning: G4CADConcaveSplitter::IsConcave: weird number of faces (" << junction.adjacent_faces.size() << ") in junction" << std::endl;
         }
-        //G4double counter = 0;
+        if (junction.adjacent_face_orientations.size() != 2)
+        {
+            std::cout << "Warning: G4CADConcaveSplitter::IsConcave: weird number of face orientations (" << junction.adjacent_face_orientations.size() << ") in junction" << std::endl;
+        }
+        if (junction.vertex_points.size() != 2)
+        {
+            std::cout << "Warning: G4CADConcaveSplitter::IsConcave: weird number of vertex points (" << junction.vertex_points.size() << ") in junction" << std::endl;
+        }
+        G4double counter = 0;
+
+
         for (auto& face : junction.adjacent_faces)
         // make all faces point to the outside
         {
-            TopoDS_Face face_obj = TopoDS::Face(face.first);
+            TopoDS_Face face_obj = TopoDS::Face(face);
             occ::handle<Geom_Surface> surf_obj = BRep_Tool::Surface(face_obj);
             occ::handle<Geom_Plane> plane_obj = occ::handle<Geom_Plane>::DownCast(surf_obj);
             if (plane_obj.IsNull())
@@ -149,18 +142,24 @@ G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> &
                 std::cout << "Warning: G4CADConcaveSplitter::IsConcave received non-plane surface, not yet allowed" << std::endl;
             }
             G4ThreeVector plane_cur_n = {plane_obj->Axis().Direction().X(), plane_obj->Axis().Direction().Y(), plane_obj->Axis().Direction().Z()};
-            if (face.second == TopAbs_REVERSED)
+            if (junction.adjacent_face_orientations[counter] == TopAbs_REVERSED)
             {
+                G4cout<<"flipped " << counter << G4endl;
                 plane_cur_n *= -1;
             }
             norms.push_back(plane_cur_n);
+            counter++;
         }
     }
     G4double counterA = 0;
     G4double counterB = 0;
     for (auto& junctionA : junctions)
     {
-        G4HalfPlane cur_plane = G4HalfPlane(norms[counterA], (norms[counterA] * junctionA.vertex_points[0]));
+        // 2 * counterA: we want the first adjacent face of each junction
+        G4HalfPlane cur_plane = G4HalfPlane(norms[2 * counterA], std::abs(norms[2 * counterA] * junctionA.vertex_points[0]));
+#if 0
+        G4cout<<"plane eqn: "<< norms[2 * counterA] <<"dot xyz - (" << (norms[2 * counterA] * junctionA.vertex_points[0]) << ") = 0 "<< G4endl;
+#endif
         for (auto& junctionB : junctions)
         {
             for (auto& vertex_point : junctionB.vertex_points)
@@ -168,6 +167,7 @@ G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> &
                 if (cur_plane.Inside(vertex_point) == kOutside)
                 {
                     offending_junction = junctionA;
+                    G4cout<<"concave: "<<2 * counterA << ", " << counterB << G4endl;
                     return true;
                 }
             }
@@ -175,6 +175,7 @@ G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> &
         }
         counterA++;
     }
+    G4cout<<"convex"<<G4endl;
     return false;
 }
 
@@ -183,7 +184,8 @@ TopoDS_Shape G4CADConcaveSplitter::SplitSolidAtJunct(const TopoDS_Shape& solid_s
 
     // copilot generated this
     // get cross product of edge vectors to get normal
-    G4CADSurfaceJunction& off_junct = *_GetEFCOfEdge(allJunctions, junction.companion_edge);
+    PopulateCompanionEdges(allJunctions);
+    G4CADSurfaceJunction& off_junct = *GetEFCOfEdge(allJunctions, junction.companion_edge); // i dont have to do this it just makes it easier to write
     G4ThreeVector off_junct_vector = off_junct.vertex_points[0] - off_junct.vertex_points[1];
     G4ThreeVector main_junct_vector = junction.vertex_points[0] - junction.vertex_points[1];
     G4ThreeVector plane_normal = main_junct_vector.cross(off_junct_vector);
@@ -230,6 +232,41 @@ NCollection_List<TopoDS_Shape> G4CADConcaveSplitter::DecomposeSolid(const TopoDS
         G4cout << "DecomposeSolid received non-solid shape, type (" << solid_shape.ShapeType() << ")" << G4endl;
         return NCollection_List({solid_shape});
     }
-    G4CADTopology(solid_shape).Traverse(_TraverseVisitor(),1);
-    return {};
+    if (recursions > 5) {G4cout << "Recursion depth too big (5 ; magic number)" << G4endl;}
+    std::vector<G4CADSurfaceJunction> juncts;
+    NCollection_List<TopoDS_Shape> convex_solids;
+    TopoDS_Shape face_buffer;
+    TopAbs_Orientation wire_orientation_buffer;
+    G4CADTopology(solid_shape).Traverse(TraverseVisitor, 1, juncts,
+        face_buffer,  wire_orientation_buffer);
+    if (G4CADSurfaceJunction bad_junct; IsConcave(juncts, bad_junct))
+    {
+        G4bool split_successful = false;
+        G4cout<<"please2"<<G4endl;
+        TopoDS_Shape compsolid = SplitSolidAtJunct(solid_shape, juncts, bad_junct, split_successful);
+        G4cout<<"please3"<<G4endl;
+        if (split_successful == false)
+        {
+            G4cout << "G4CADConcaveSplitter::DecomposeSolid: failed to split solid at junction, ignoring..." << G4endl;
+            return {solid_shape};
+        }
+        // expect COMPSOLID type to return from a successful cut
+        //thanks copilot
+        for (TopExp_Explorer ex(compsolid, TopAbs_SOLID); ex.More(); ex.Next())
+        {
+            std::vector<G4CADSurfaceJunction> subsolid_juncts;
+            G4CADTopology(ex.Current()).Traverse(TraverseVisitor, 1, subsolid_juncts, face_buffer,  wire_orientation_buffer);
+            if (!IsConcave(subsolid_juncts, bad_junct))
+            {
+                convex_solids.Append(ex.Current());
+            }
+            else
+            {
+                auto recursive_convex_solids = DecomposeSolid(ex.Current(), recursions + 1);
+                convex_solids.Append(recursive_convex_solids);
+            }
+        }
+    }
+    else {return NCollection_List({solid_shape});}
+    return convex_solids;
 }
