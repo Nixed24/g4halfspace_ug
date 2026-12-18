@@ -87,6 +87,5 @@ std::vector<G4HalfPlane> G4CADPlaneResolver::MakeConvexPolyhedron(const TopoDS_S
     {
         plane_vec.push_back(pair.first);
     }
-    G4cout<<"MCP return"<<G4endl;
     return plane_vec;
 }

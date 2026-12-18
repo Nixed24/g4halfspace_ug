@@ -37,15 +37,36 @@ std::vector<G4CADSurfaceJunction>::iterator G4CADConcaveSplitter::GetEFCOfEdge(s
     {
         if (it->head_edge.IsSame(shape))
         {
-            G4cout<<"found"<<G4endl;
             return it;
         }
     }
     return efc_vec.end();
 }
-
+TopoDS_Shape G4CADConcaveSplitter::FindCompanionEdge(const G4CADSurfaceJunction& junct)
+{
+    if (junct.adjacent_faces.size() != 2) {G4cout <<"G4CADConcaveSplitter::FindCompanionEdge: Malformed junction" << G4endl;}
+    TopoDS_Shape adj_face = junct.adjacent_faces[0];
+    for (TopoDS_Iterator it(adj_face); it.More(); it.Next()) {
+        if (!it.Value().IsSame(junct.head_edge))
+        {
+            return it.Value();
+        }
+    }
+    return TopoDS_Shape();
+}
+std::vector<G4ThreeVector> G4CADConcaveSplitter::GetEdgeVertices(const TopoDS_Shape& edge)
+{
+    std::vector<G4ThreeVector> vertices;
+    for (TopoDS_Iterator it(edge); it.More(); it.Next()) {
+        const occ::handle<BRep_TVertex> vertex_obj = occ::handle<BRep_TVertex>::DownCast(it.Value().TShape());
+        vertices.push_back(G4ThreeVector(vertex_obj->Pnt().X(), vertex_obj->Pnt().Y(), vertex_obj->Pnt().Z()));
+    }
+    return vertices;
+}
+#if 0
 void G4CADConcaveSplitter::PopulateCompanionEdges(std::vector<G4CADSurfaceJunction>& junct_vec)
 // We rely on the assumption that adjacent edges in memory will share at least 1 vertex => wont realistically be parallel, which appears to be true
+// This function is used to generate splitting planes to cut a concave solid with, so we don't care about inside or outside
 {
     G4bool first = true;
     for (auto it = junct_vec.begin(); it != junct_vec.end(); ++it)
@@ -55,16 +76,23 @@ void G4CADConcaveSplitter::PopulateCompanionEdges(std::vector<G4CADSurfaceJuncti
             const auto next_it = std::next(it);
             it->companion_edge = next_it->head_edge;
             first = false;
+            G4cout<<"first"<<G4endl;
             continue;
         }
         const auto prev_it = std::prev(it);
         it->companion_edge = prev_it->head_edge;
+#if 0
+        it->companion_edge.DumpJson(G4cout);
+        G4cout<<G4endl<<G4endl;
+#endif
     }
 }
-
+#endif
 void G4CADConcaveSplitter::ResolveNodeIntoJuncts(const TopoDS_Shape& shape, std::vector<G4CADSurfaceJunction>& junctions, TopoDS_Shape& face_buffer, TopAbs_Orientation& wire_orientation_buffer)
 {
+#if 0
     G4cout<<"shape type: "<< shape.ShapeType() <<G4endl;
+#endif
     if (shape.ShapeType() == TopAbs_FACE)
     {
         face_buffer = shape.EmptyCopied();
@@ -72,7 +100,9 @@ void G4CADConcaveSplitter::ResolveNodeIntoJuncts(const TopoDS_Shape& shape, std:
     if (shape.ShapeType() == TopAbs_WIRE)
     {
         wire_orientation_buffer = shape.Orientation();
+#if 0
         G4cout<<"wire orientation: "<< wire_orientation_buffer <<G4endl;
+#endif
     }
     if (shape.ShapeType() == TopAbs_EDGE)
     {
@@ -144,7 +174,6 @@ G4bool G4CADConcaveSplitter::IsConcave(const std::vector<G4CADSurfaceJunction> &
             G4ThreeVector plane_cur_n = {plane_obj->Axis().Direction().X(), plane_obj->Axis().Direction().Y(), plane_obj->Axis().Direction().Z()};
             if (junction.adjacent_face_orientations[counter] == TopAbs_REVERSED)
             {
-                G4cout<<"flipped " << counter << G4endl;
                 plane_cur_n *= -1;
             }
             norms.push_back(plane_cur_n);
@@ -184,14 +213,30 @@ TopoDS_Shape G4CADConcaveSplitter::SplitSolidAtJunct(const TopoDS_Shape& solid_s
 
     // copilot generated this
     // get cross product of edge vectors to get normal
+#if 0
     PopulateCompanionEdges(allJunctions);
-    G4CADSurfaceJunction& off_junct = *GetEFCOfEdge(allJunctions, junction.companion_edge); // i dont have to do this it just makes it easier to write
-    G4ThreeVector off_junct_vector = off_junct.vertex_points[0] - off_junct.vertex_points[1];
+    std::vector<G4CADSurfaceJunction>::iterator off_junct = GetEFCOfEdge(allJunctions, junction.companion_edge); // i dont have to do this it just makes it easier to write
+    G4cout<<"189"<<G4endl;
+    G4ThreeVector off_junct_vector = off_junct->vertex_points[0] - off_junct->vertex_points[1];
     G4ThreeVector main_junct_vector = junction.vertex_points[0] - junction.vertex_points[1];
     G4ThreeVector plane_normal = main_junct_vector.cross(off_junct_vector);
+#endif
+    std::vector<G4ThreeVector> main_vertices = GetEdgeVertices(junction.head_edge);
+    std::vector<G4ThreeVector> companion_vertices = GetEdgeVertices(FindCompanionEdge(junction));
+    G4ThreeVector main_edge_vector = main_vertices[1] - main_vertices[0];
+    G4ThreeVector companion_edge_vector = companion_vertices[1] - companion_vertices[0];
+    G4ThreeVector plane_normal = main_edge_vector.cross(companion_edge_vector);
+    // 17/12/2026: This code/GetEdgeVertices/FindCompanionEdge is currently causing crashes (does still compile)
+    if (plane_normal == G4ThreeVector{0,0,0})
+    {
+        G4cout<<"G4CADConcaveSplitter::SplitSolidAtJunct: Splitting plane from parallel edges!"<<G4endl;
+        valid = false;
+        return {};
+    }
     BRepBuilderAPI_MakeFace makeFace(gp_Pln(
         gp_Pnt(junction.vertex_points[0][0], junction.vertex_points[0][1], junction.vertex_points[0][2])
         ,gp_Dir(plane_normal[0], plane_normal[1], plane_normal[2])));
+    G4cout<<"195"<<G4endl;
     if (!makeFace.IsDone())
     {
         valid = false;
@@ -239,7 +284,7 @@ NCollection_List<TopoDS_Shape> G4CADConcaveSplitter::DecomposeSolid(const TopoDS
     TopAbs_Orientation wire_orientation_buffer;
     G4CADTopology(solid_shape).Traverse(TraverseVisitor, 1, juncts,
         face_buffer,  wire_orientation_buffer);
-    if (G4CADSurfaceJunction bad_junct; IsConcave(juncts, bad_junct))
+    if (G4CADSurfaceJunction bad_junct; IsConcave(juncts, bad_junct) && recursions <= 5)
     {
         G4bool split_successful = false;
         G4cout<<"please2"<<G4endl;

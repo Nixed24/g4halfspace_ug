@@ -34,11 +34,14 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   G4cout << "Loaded CAD topology with " << topologyNodeCount << " nodes"
          << G4endl;
 #endif
+
+    // WARNING: ONLY 1 SOLID RECOMMENDED CURRENTLY WITH THE WAY THIS DETECTORCONSTRUCTION IS WRITTEN
+
     G4HalfUnionSolid* loaded_cad_solid;
     std::vector<G4HalfIntersectionSolid*> subsolids;
     G4CADTopology(cadShape).Traverse(
 
-        [&subsolids, &loaded_cad_solid](const TopoDS_Shape& shape, std::size_t) {
+        [&subsolids](const TopoDS_Shape& shape, std::size_t) {
             if (shape.ShapeType() == TopAbs_SOLID) // solids
             {
                 NCollection_List<TopoDS_Shape> convex_solids = G4CADConcaveSplitter::DecomposeSolid(shape);
@@ -56,7 +59,6 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
                     {
                         subsolids[counter]->AddIntersectionSurface(new G4HalfPlane(plane));
                     }
-                    loaded_cad_solid->AddUnionSolid(subsolids[counter]);
                     counter++;
                 }
             }
@@ -75,8 +77,12 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   // CAD-derived solids will be placed here once the geometry conversion
   // classes are available.
   auto* placeholderSolid = new G4HalfUnionSolid();
+    for (auto& solid : subsolids)
+    {
+        placeholderSolid->AddUnionSolid(solid);
+    }
   auto* placeholderLogical = new G4LogicalVolume(
-     loaded_cad_solid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
+     placeholderSolid, nist->FindOrBuildMaterial("G4_Al"), "CADPlaceholder");
   new G4PVPlacement(nullptr, G4ThreeVector(), placeholderLogical,
                     "CADPlaceholder", worldLogical, false, 0);
 
